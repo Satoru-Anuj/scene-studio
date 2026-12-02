@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scene Studio</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+    canvas { display: block; }
+    #hud { position: fixed; left: 14px; bottom: 12px; color: #fff; opacity: .7; font-size: 12px; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div id="hud">Drag: orbit | Right-drag: pan | Wheel: zoom | Panel (top right): time, storm, post-processing</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
