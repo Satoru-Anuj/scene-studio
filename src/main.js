@@ -1,3 +1,4 @@
+import { initEffects } from './effects.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -201,7 +202,7 @@ function applyTime(dt) {
   waterU.uSunDir.value.copy(dir); waterU.uSunColor.value.copy(sunCol).multiplyScalar(day * (1 - stormK));
   stars.material.opacity = clamp(-elev * 4, 0, 1) * (1 - stormK);
   renderer.toneMappingExposure = S.exposure + flash * 1.2;
-  if (S.storm) { nextBolt -= dt; if (nextBolt < 0) { flash = 1; nextBolt = 2 + Math.random() * 7; } }
+  if (S.storm) { nextBolt -= dt; if (nextBolt < 0) { flash = 1; nextBolt = 2 + Math.random() * 7; fx.strike(); } }
   flash = Math.max(0, flash - dt * (flash > 0.5 ? 6 : 3)) * (Math.random() > 0.9 ? 1.6 : 1);
   flash = Math.min(flash, 1);
 }
@@ -223,6 +224,8 @@ gP.add(grade.uniforms.uGrain, 'value', 0, 0.2, 0.001).name('Film grain');
 gP.add(grade.uniforms.uSat, 'value', 0, 2, 0.01).name('Saturation');
 gP.add(grade.uniforms.uCon, 'value', 0.5, 1.5, 0.01).name('Contrast');
 
+const fx = initEffects({ scene, camera, controls, terrain, heightAt, gui, S, sun, getStorm: () => stormK });
+
 /* ---------- loop ---------- */
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
@@ -232,5 +235,5 @@ const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
   waterU.uTime.value = t; grade.uniforms.uTime.value = t % 100;
-  applyTime(dt); controls.update(); composer.render();
+  applyTime(dt); fx.update(dt, t); controls.update(); composer.render();
 });
