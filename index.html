@@ -1,17 +1,78 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Scene Studio</title>
-  <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
-    canvas { display: block; }
-    #hud { position: fixed; left: 14px; bottom: 12px; color: #fff; opacity: .7; font-size: 12px; pointer-events: none; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scene Forge - text to world</title>
+<style>
+:root{--g:rgba(18,20,30,.62);--b:rgba(255,255,255,.12);--a:#5eead4;--a2:#8b5cf6}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#eef1f8}
+canvas{display:block}
+body.hide #ui{opacity:0;pointer-events:none}
+#ui{transition:opacity .3s}
+#panel{position:fixed;left:14px;top:14px;bottom:14px;width:320px;background:var(--g);border:1px solid var(--b);border-radius:18px;backdrop-filter:blur(18px);padding:16px;display:flex;flex-direction:column;gap:10px;overflow:auto;box-sizing:border-box}
+.brand{display:flex;gap:10px;align-items:center}
+.logo{width:34px;height:34px;border-radius:10px;background:conic-gradient(from 200deg,var(--a),var(--a2),#f472b6,var(--a))}
+.brand b{letter-spacing:.14em;font-size:15px}.brand small{display:block;opacity:.6;font-size:11px}
+textarea{width:100%;box-sizing:border-box;background:rgba(0,0,0,.35);border:1px solid var(--b);border-radius:12px;color:inherit;padding:10px;font:14px/1.4 inherit;resize:none;outline:none}
+textarea:focus,input:focus{border-color:var(--a)}
+.row{display:flex;gap:8px}
+button{font:inherit;color:inherit;background:rgba(255,255,255,.08);border:1px solid var(--b);border-radius:10px;padding:8px 12px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.16)}
+button.pri{flex:1;font-weight:600;background:linear-gradient(90deg,var(--a),var(--a2));color:#06121a;border:0}
+h5{margin:6px 0 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.55}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips.col{flex-direction:column}
+.chips button{font-size:12px;padding:5px 10px;border-radius:99px;text-align:left}
+.chips.col button{border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status{margin-top:auto;font-size:12px;opacity:.7;line-height:1.35}
+#tools{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;background:var(--g);border:1px solid var(--b);border-radius:99px;padding:6px;backdrop-filter:blur(18px)}
+#tools button{border-radius:99px;padding:7px 11px;font-size:13px}
+#tools button.on{background:var(--a);color:#06121a}
+#title{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 2px 18px #000}
+#title h1{margin:0;font-size:30px;font-weight:700;letter-spacing:.04em}#title p{margin:4px 0 0;opacity:.85}
+#title.in{animation:fi 5s ease both}@keyframes fi{0%{opacity:0;transform:translate(-50%,10px)}12%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+#busy{position:fixed;inset:0;background:rgba(5,6,12,.72);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:20}
+#busy.on{display:flex}.spin{width:44px;height:44px;border-radius:50%;border:4px solid #fff3;border-top-color:var(--a);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:30}
+#modal.on{display:flex}
+#modal div{background:#171a26;border:1px solid var(--b);border-radius:16px;padding:18px;width:min(440px,92vw);display:flex;flex-direction:column;gap:10px}
+#modal input{background:#0006;border:1px solid var(--b);color:inherit;border-radius:9px;padding:9px;font:inherit}
+#modal a{color:var(--a)}#modal small{opacity:.65;line-height:1.4}
+#hud{position:fixed;right:14px;bottom:10px;font-size:11px;opacity:.55;pointer-events:none}
+.lil-gui.root{top:64px!important;right:12px!important}
+@media(max-width:800px){#panel{top:auto;left:8px;right:8px;width:auto;height:44vh;bottom:8px}#tools{flex-wrap:wrap;width:92vw;border-radius:16px;justify-content:center}.lil-gui.root{display:none}}
+</style>
 </head>
 <body>
-  <div id="hud">Drag: orbit | Right-drag: pan | Wheel: zoom | Panel (top right): time, storm, post-processing</div>
-  <script type="module" src="/src/main.js"></script>
+<div id="ui">
+  <aside id="panel">
+    <div class="brand"><div class="logo"></div><div><b>SCENE FORGE</b><small>describe it. get a world.</small></div></div>
+    <textarea id="prompt" rows="4" placeholder="e.g. a neon alien coast under a purple thunderstorm at night"></textarea>
+    <div class="row"><button id="gen" class="pri">Generate world</button><button id="dice" title="Surprise me">&#127922;</button></div>
+    <h5>Presets</h5><div id="presets" class="chips"></div>
+    <h5>Recent</h5><div id="hist" class="chips col"></div>
+    <div id="status">Ready.</div>
+  </aside>
+  <nav id="tools">
+    <button id="shot" title="Save screenshot">&#128247; Shot</button>
+    <button id="cine" title="Cinematic camera">&#127916; Cinematic</button>
+    <button id="vary" title="New variation (same recipe, new seed)">&#127922; Variation</button>
+    <button id="exp" title="Download recipe JSON">&#11015; Export</button>
+    <button id="imp" title="Paste recipe JSON">&#11014; Import</button>
+    <button id="link" title="Copy share link">&#128279; Link</button>
+    <button id="set" title="API key">&#9881; Key</button>
+  </nav>
+  <div id="title"><h1 id="wname"></h1><p id="wtag"></p></div>
+  <div id="hud">Drag orbit | Right-drag pan | Wheel zoom | H hides the UI | Ctrl+Enter generates</div>
+</div>
+<div id="busy"><div class="spin"></div><span id="busytxt">Working...</span></div>
+<div id="modal"><div>
+  <b>Free Gemini API key</b>
+  <small>Get one free at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. It is stored only in this browser (localStorage) and sent only to Google. Without a key the offline engine is used.</small>
+  <input id="key" type="password" placeholder="Paste API key" autocomplete="off" />
+  <input id="model" placeholder="Model (default gemini-3.7-flash)" />
+  <div class="row"><button id="ksave" class="pri">Save</button><button id="kclose">Close</button></div>
+</div></div>
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>
