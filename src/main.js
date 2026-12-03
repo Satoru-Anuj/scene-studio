@@ -463,7 +463,7 @@ $('prompt').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlK
 $('dice').onclick = () => { const p = randomPrompt(); $('prompt').value = p; generate(p); };
 Object.keys(PRESETS).forEach(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = async () => { busy(true, 'Building ' + k + '...'); await tick(); $('prompt').value = k; load(sanitize(deep(DEFAULT, PRESETS[k]))); busy(false); status('Preset loaded.'); }; $('presets').appendChild(b); });
 $('shot').onclick = () => { composer.render(); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = (SP.name || 'world') + '.png'; a.click(); };
-$('cine').onclick = () => { controls.autoRotate = !controls.autoRotate; $('cine').classList.toggle('on', controls.autoRotate); };
+$('cine').onclick = () => { controls.autoRotate = !controls.autoRotate; $('cine').classList.toggle('on', controls.autoRotate); document.body.classList.toggle('cinema', controls.autoRotate); };
 $('vary').onclick = async () => { busy(true, 'New variation...'); await tick(); load(sanitize({ ...SP, seed: 1 + Math.floor(Math.random() * 99998) })); busy(false); };
 $('exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(SP, null, 1)], { type: 'application/json' })); a.download = 'world.json'; a.click(); };
 $('imp').onclick = () => { const t = prompt('Paste world JSON:'); if (!t) return; try { load(sanitize(JSON.parse(t))); status('Imported.'); } catch (e) { status('That JSON could not be read.'); } };
@@ -474,6 +474,19 @@ $('ksave').onclick = () => { try { localStorage.setItem('sf-key', $('key').value
 if ($('qual')) { $('qual').textContent = 'Quality: ' + qName; $('qual').onclick = () => { const k = Object.keys(Q); setQuality(k[(k.indexOf(qName) + 1) % k.length]); status('Quality: ' + qName + ' (resolution also auto-adjusts to keep the frame rate smooth).'); }; }
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) document.body.classList.toggle('hide'); });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+/* ---------- interface: time scrubber + conditions chips ---------- */
+const fmtT = h => { const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60); return (hh % 12 || 12) + ':' + String(mm).padStart(2, '0') + ' ' + (hh >= 12 ? 'PM' : 'AM'); };
+let uiN = 0, todDrag = false;
+$('tod').addEventListener('pointerdown', () => { todDrag = true; });
+addEventListener('pointerup', () => { todDrag = false; });
+$('tod').addEventListener('input', () => { S.auto = false; S.time = +$('tod').value; gui.controllersRecursive().forEach(c => c.updateDisplay()); });
+function uiTick() {
+  if (++uiN % 8) return;
+  $('clk').textContent = fmtT(S.time); if (!todDrag) $('tod').value = S.time;
+  const w = S.atm < 0.5 ? 'No atmosphere' : stormK > 0.6 ? 'Thunderstorm' : stormK > 0.15 ? 'Light rain' : SP.sky.cloud > 0.6 ? 'Overcast' : SP.sky.cloud > 0.3 ? 'Partly cloudy' : 'Clear';
+  $('cond').textContent = w + (S.fog * S.atm > 0.006 ? ', foggy' : '');
+}
 
 /* ---------- start ---------- */
 renderHist(); grPass.enabled = !!Q[qName].god;
@@ -503,6 +516,6 @@ renderer.setAnimationLoop(() => {
   grPass.uniforms.uInt.value = facing > 0 && S.atm > 0.5 ? facing * S.god * dayK * (1 - 0.4 * stormK) : 0;
   if (earth.visible) { earth.position.copy(camera.position).add(new B.Vector3(-0.45, 0.33, -0.83).normalize().multiplyScalar(2600)); earth.material.uniforms.uSun.value.copy(sunDir); earth.material.uniforms.uT.value = t; }
   if (frame % 5 === 0) renderer.shadowMap.needsUpdate = true;
-  if (!extras.walking) controls.update();
+  uiTick(); if (!extras.walking) controls.update();
   composer.render(); if (t > 3) adapt(dt);
 });
