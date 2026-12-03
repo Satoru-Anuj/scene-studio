@@ -11,8 +11,13 @@ export async function askGemini(prompt, key, model) {
     });
     const j = await r.json().catch(() => ({})); return { r, j };
   };
-  let { r, j } = await call(model || 'gemini-3.8-flash');
-  if (r.status === 404) ({ r, j } = await call('gemini-flash-latest'));
+  const list = [model, 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter((m, i, a) => m && a.indexOf(m) === i);
+  let r, j;
+  for (let i = 0; i < list.length; i++) {
+    ({ r, j } = await call(list[i]));
+    if (r.ok || ![404, 429, 500, 502, 503, 504].includes(r.status)) break;
+    await new Promise(x => setTimeout(x, 700));
+  }
   if (!r.ok) throw new Error(r.status === 429 ? 'rate limit reached, wait a minute' : r.status === 400 || r.status === 403 ? 'key rejected: ' + ((j.error && j.error.message) || r.status) : (j.error && j.error.message) || 'HTTP ' + r.status);
   const txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(x => x.text || '').join('');
   if (!txt) throw new Error('empty AI reply');
