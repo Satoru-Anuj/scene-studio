@@ -1,4 +1,5 @@
 /* World recipe: defaults, presets, validation, offline interpreter, AI system prompt */
+import { LIB } from './lib.js';
 export const PROP_TYPES = ['cabin', 'tower', 'lighthouse', 'crystal', 'rock', 'ruin', 'lantern'];
 export const VEG_TYPES = ['pine', 'spruce', 'round', 'palm', 'cactus', 'none'];
 const SHAPES = ['box', 'sphere', 'cylinder', 'cone', 'pyramid', 'torus'];
@@ -16,6 +17,10 @@ export const DEFAULT = {
 };
 
 export const PRESETS = {
+  'Sailing ship': { name: 'Voyage at 3:30', tagline: 'A galleon crosses turquoise shallows toward a distant island', seed: 17, builds: [{ lib: 'ship' }],
+    terrain: { amp: 110, ridged: 0.45, treeLine: 15, snowLine: 34 }, water: { deep: '#0a4f66', shallow: '#2bd9c9' }, veg: { type: 'pine', density: 0.75 },
+    props: [{ type: 'cabin', count: 2 }, { type: 'lantern', count: 6 }],
+    sky: { time: 15.5, auto: false, storm: 0.3, cloud: 0.5, fog: 0.005, wind: 1.2, rain: 0.6 }, post: { bloom: 0.55, vignette: 0.4, saturation: 1.2, contrast: 1.1, exposure: 0.6 } },
   'Minecraft island': { name: 'Spruce Island', tagline: 'Afternoon rain over a blocky mountain island', seed: 42, style: 'blocky',
     terrain: { amp: 100, freq: 0.012, base: -8, rough: 0.7, ridged: 0.35, treeLine: 16, snowLine: 34, palette: { sand: '#e0cf8f', grass: '#5fa83a', forest: '#3f8a2e', rock: '#808080', snow: '#f4f8ff' } },
     water: { deep: '#0a4f66', shallow: '#2bd9c9' }, veg: { type: 'spruce', density: 0.8, color: '#2d6a35' },
@@ -84,10 +89,10 @@ export function sanitize(raw) {
   const props = (Array.isArray(r.props) ? r.props : D.props).filter(x => x && PROP_TYPES.includes(x.type)).slice(0, 8).map(x => {
     const c = Math.min(Math.round(num(x.count, 1, 12, 2)), Math.max(0, 40 - total)); total += c; return { type: x.type, count: c, color: hex(x.color, '') };
   }).filter(x => x.count > 0);
-  const builds = (Array.isArray(r.builds) ? r.builds : []).slice(0, 6).map(b => ({
+  const builds = (Array.isArray(r.builds) ? r.builds : []).slice(0, 6).map(b0 => { const lb = b0 && LIB[b0.lib] ? LIB[b0.lib]() : null; return lb ? { ...lb, ...b0, parts: lb.parts } : b0; }).map(b => ({
     name: String((b && b.name) || 'build').slice(0, 30),
     at: b && Array.isArray(b.at) && b.at.length >= 2 ? [num(b.at[0], -220, 220, 0), num(b.at[1], -220, 220, 0)] : null,
-    scale: num(b && b.scale, 0.2, 6, 1),
+    scale: num(b && b.scale, 0.2, 6, 1), float: !!(b && (b.float || /ship|boat|galleon|schooner|yacht|canoe|raft/i.test(String(b.name || '')))), rot: num(b && b.rot, -360, 360, 0),
     parts: (b && Array.isArray(b.parts) ? b.parts : []).slice(0, 80).filter(Boolean).map(q => ({
       s: SHAPES.includes(q.s) ? q.s : 'box', p: vec(q.p, [0, 0, 0], -200, 200), r: vec(q.r, [0, 0, 0], -360, 360), z: vec(q.z, [1, 1, 1], 0.05, 120), c: hex(q.c, '#b0b0b0'), e: num(q.e, 0, 4, 0) })),
   })).filter(b => b.parts.length);
@@ -119,7 +124,7 @@ export function localInterpret(prompt) {
   else if (has('tropical', 'beach', 'palm', 'paradise', 'lagoon')) key = 'Tropical paradise';
   else if (has('autumn', 'fall ', 'valley', 'harvest', 'village')) key = 'Autumn valley';
   else if (has('minecraft', 'blocky', 'voxel', 'spruce')) key = 'Minecraft island';
-  else if (has('storm', 'thunder', 'cliff')) key = 'Storm coast';
+  else if (has('storm', 'thunder')) key = 'Storm coast';
   const sp = deep(DEFAULT, PRESETS[key] || {});
   let h = 0; for (const ch of prompt) h = (h * 31 + ch.charCodeAt(0)) % 99991;
   sp.seed = h || 7; sp.name = prompt.trim().slice(0, 40).replace(/^./, c => c.toUpperCase()); sp.tagline = key ? 'Built from the "' + key + '" template' : 'Built by the offline engine';
@@ -128,7 +133,13 @@ export function localInterpret(prompt) {
   const setT = t => { sp.sky.time = t; sp.sky.auto = false; };
   if (has('midnight', 'night')) setT(23); else if (has('dusk', 'sunset', 'evening')) setT(18.2); else if (has('dawn', 'sunrise', 'morning')) setT(6.8); else if (has('noon', 'midday')) setT(12);
   if (has('3:30', '3.30', 'afternoon')) setT(15.5);
-  if (has('light rain', 'drizzle', 'gentle rain')) { sp.sky.storm = 0.35; sp.sky.cloud = 0.65; sp.sky.rain = 0.7; }
+  const tm = p.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/); if (tm) { const hr = (+tm[1]) % 12 + (tm[3] === 'pm' ? 12 : 0); setT(hr + (+tm[2] || 0) / 60); }
+  if (has('partly cloudy')) sp.sky.cloud = 0.5; else if (has('clear sky', 'cloudless')) sp.sky.cloud = 0.1; else if (has('overcast')) sp.sky.cloud = 0.9;
+  const addB = (lib, o) => { sp.builds = [...(sp.builds || []), { lib, ...o }]; };
+  if (has('ship', 'sailing', 'galleon', 'boat', 'pirate', 'schooner')) addB('ship');
+  if (has('rocket', 'spaceship', 'shuttle')) addB('rocket', { at: [20, -30] });
+  if (has('windmill')) addB('windmill'); if (has('castle', 'fortress')) addB('castle');
+  if (/(gentle|light|soft|misty|drizzle|mist)[a-z, ]{0,12}rain|drizzle/.test(p)) { sp.sky.storm = 0.35; sp.sky.cloud = 0.6; sp.sky.rain = 0.7; sp.sky.fog = Math.max(sp.sky.fog, 0.0045); }
   else if (has('storm', 'rain', 'thunder', 'lightning')) { sp.sky.storm = 1; sp.sky.cloud = 0.9; sp.sky.rain = 1; sp.sky.wind = 2; }
   if (has('fog', 'mist', 'haze')) sp.sky.fog = 0.009;
   if (has('mountain', 'alps', 'peak')) { sp.terrain.amp = 125; sp.terrain.ridged = 0.5; }
@@ -153,6 +164,7 @@ Schema (all fields optional, fill many):
 "props":[{"type":"cabin|tower|lighthouse|crystal|rock|ruin|lantern","count":1-12,"color":"#hex (crystal only)"}],
 "builds":[{"name":"...","at":[x,z] optional within +-200,"scale":0.2-6,"parts":[{"s":"box|sphere|cylinder|cone|pyramid|torus","p":[x,y,z] meters from the build base (y up, 0 = ground),"r":[degX,degY,degZ],"z":[sizeX,sizeY,sizeZ] meters (cylinder/cone/sphere: X and Z are diameters),"c":"#hex","e":0-4 glow strength, optional}]}],
 "space":{"earth":true shows planet Earth in the sky,"stars":0-1},
+Extra build fields: "lib":"ship|rocket|windmill|castle" uses a detailed ready-made model (ALWAYS prefer lib for ships, boats, rockets, windmills and castles; you may still set "at","scale","rot"). "float":true places a build on the water surface and makes it bob (ships, boats). "rot":yaw degrees.
 "sky":{"time":0-24 (6 sunrise, 12 noon, 15.5 = 3:30 PM, 18 sunset, 23 night),"auto":false freezes time,"storm":0-1 (0.2-0.4 light rain, 0.6+ thunderstorm with lightning),"cloud":0-1,"fog":0-0.02,"wind":0-3,"rain":0-1},
 "post":{"bloom":0-2,"vignette":0-1,"grain":0-0.2,"aberration":0-0.01,"saturation":0-2,"contrast":0.5-1.5,"exposure":0.3-1.2}}
-Rules: hex colors only. Use "builds" for anything that is not a standard prop (rocket, castle, spaceship, bridge, pyramid, windmill, statue, houses, city blocks, ships). Compose recognizable structures from 10-60 parts, up to 6 builds. A cabin is about 5 m wide, a person about 1.8 m. Water level 0 with base near -7 makes an island. Night scenes: time 22-24, auto false, add lanterns, cabins, crystals or glowing parts (e) for light. For the Moon: atmosphere 0, island 0, base 2, grey palette, craters 40-70, water level -20, veg none, space.earth true, sky.cloud 0 and fog 0. Keep total prop count under 30.`;
+Rules: hex colors only. Use "builds" for anything that is not a standard prop (rocket, castle, spaceship, bridge, pyramid, windmill, statue, houses, city blocks, ships). Compose recognizable structures from 10-60 parts, up to 6 builds. A cabin is about 5 m wide, a person about 1.8 m. Water level 0 with base near -7 makes an island. Night scenes: time 22-24, auto false, add lanterns, cabins, crystals or glowing parts (e) for light. For the Moon: atmosphere 0, island 0, base 2, grey palette, craters 40-70, water level -20, veg none, space.earth true, sky.cloud 0 and fog 0. Keep total prop count under 30. For any ship, boat or sailing vessel use a build with "lib":"ship" (it floats, has sails and rigging lanterns). Ship scenes usually need: island 1, shallow water "#2bd9c9", deep water "#0a4f66", cabins and lanterns as props when requested, light rain storm 0.3, cloud 0.5, time 15.5 for 3:30 PM.`;

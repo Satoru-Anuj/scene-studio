@@ -312,6 +312,40 @@ function blockyGeo(H, N, CS, pal, w, T) {
   g.setAttribute('color', new B.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new B.Float32BufferAttribute(U, 2)); g.setIndex(new B.BufferAttribute(new Uint32Array(I), 1)); return g;
 }
 
+const floaters = [], sprays = [];
+const wave = (x, z, t) => Math.sin(x * 0.18 + t * 0.9) * 0.35 + Math.sin(z * 0.23 - t * 1.1) * 0.3 + Math.sin((x + z) * 0.5 + t * 1.7) * 0.12;
+function seaSpot(b, w, gh) {
+  const ok = (x, z) => [[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14]].every(([dx, dz]) => w - gh(x + dx, z + dz) > 3);
+  if (b.at && ok(b.at[0], b.at[1])) return [b.at[0], w, b.at[1]];
+  let best = null, bd = 1e9;
+  for (let i = 0; i < 700; i++) { const a = 0.9 + (Math.random() - 0.5) * 2.4, r = 40 + Math.random() * 215, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.abs(x) > 250 || Math.abs(z) > 250) continue; if (ok(x, z) && r < bd) { bd = r; best = [x, w, z]; } }
+  return best;
+}
+function makeSpray(outer, sc) {
+  const n = 110, pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), life = new Float32Array(n); for (let i = 0; i < n; i++) life[i] = Math.random() * 1.2;
+  const g = new B.BufferGeometry(); g.setAttribute('position', new B.BufferAttribute(pos, 3));
+  const pts = new B.Points(g, new B.PointsMaterial({ color: 0xffffff, size: 0.55, transparent: true, opacity: 0.5, depthWrite: false, blending: B.AdditiveBlending }));
+  pts.frustumCulled = false; worldG.add(pts); return { pts, pos, vel, life, n, outer, sc };
+}
+function updateFloaters(t) {
+  floaters.forEach(f => { const e = 2.5, a = Math.cos(f.yaw), c = -Math.sin(f.yaw), d = Math.sin(f.yaw), h = Math.cos(f.yaw);
+    const dwf = (wave(f.x + a * e, f.z + c * e, t) - wave(f.x - a * e, f.z - c * e, t)) / (2 * e), dws = (wave(f.x + d * e, f.z + h * e, t) - wave(f.x - d * e, f.z - h * e, t)) / (2 * e);
+    f.outer.position.y = SP.water.level + wave(f.x, f.z, t) * 0.9 - 0.7 * f.sc; f.inner.rotation.z = Math.atan(dwf) * 0.8; f.inner.rotation.x = -Math.atan(dws) * 0.8; });
+}
+function updateSprays(dt) {
+  sprays.forEach(s => { const o = s.outer, c = Math.cos(o.rotation.y), sn = Math.sin(o.rotation.y), P = s.pos, V = s.vel;
+    for (let i = 0; i < s.n; i++) {
+      if ((s.life[i] -= dt) <= 0) { const lx = (Math.random() * 17 - 7.5) * s.sc, lz = (Math.random() < 0.5 ? -1 : 1) * 2.1 * s.sc;
+        P[i * 3] = o.position.x + lx * c + lz * sn; P[i * 3 + 1] = o.position.y + 0.4 * s.sc; P[i * 3 + 2] = o.position.z - lx * sn + lz * c;
+        V[i * 3] = (Math.random() - 0.5) * 1.6; V[i * 3 + 1] = 1.5 + Math.random() * 2.5; V[i * 3 + 2] = (Math.random() - 0.5) * 1.6; s.life[i] = 0.6 + Math.random() * 0.8; }
+      V[i * 3 + 1] -= 6 * dt; P[i * 3] += V[i * 3] * dt; P[i * 3 + 1] += V[i * 3 + 1] * dt; P[i * 3 + 2] += V[i * 3 + 2] * dt;
+    } s.pts.geometry.attributes.position.needsUpdate = true; });
+}
+function frameShip() {
+  const f = floaters[0]; if (!f) return; const L = Math.hypot(f.x, f.z) || 1, ox = f.x / L, oz = f.z / L, d = 26 * f.sc;
+  camera.position.set(f.x + ox * d - oz * 8, SP.water.level + 7 + f.sc * 2, f.z + oz * d + ox * 8); controls.target.set(f.x, SP.water.level + 5 * f.sc, f.z);
+}
 function buildWorld(sp) {
   SP = sp; heightFn = makeHeight(sp);
   const blocky = sp.style === 'blocky'; BLK = blocky;
@@ -368,7 +402,10 @@ function buildWorld(sp) {
   sp.props.forEach(pr => { for (let i = 0; i < pr.count; i++) { const s = spot(...rng[pr.type]); if (!s) continue;
     const g = new B.Group(); PROPS[pr.type](g, pr.color || null); g.position.set(s[0], s[1] - 0.1, s[2]); g.rotation.y = blocky ? Math.round(Math.random() * 4) * Math.PI / 2 : Math.random() * 6.28; worldG.add(g); } });
   // free-form builds (anything the AI designs from primitives)
-  sp.builds.forEach(b => { let s = null; if (b.at) { const x = snap(b.at[0]), z = snap(b.at[1]); s = [x, gh(x, z), z]; } else s = spot(w + 2, T.treeLine + 6);
+  floaters.length = 0; sprays.length = 0;
+  sp.builds.forEach(b => { let s = null; if (b.float) { s = seaSpot(b, w, gh); if (!s) return; const phi = Math.atan2(s[2], s[0]), yaw = b.rot ? b.rot * Math.PI / 180 : Math.atan2(-Math.cos(phi), -Math.sin(phi)), outer = new B.Group(), inner = makeBuild(b);
+      outer.add(inner); outer.position.set(s[0], w, s[2]); outer.rotation.y = yaw; worldG.add(outer); floaters.push({ outer, inner, x: s[0], z: s[2], yaw, sc: b.scale }); sprays.push(makeSpray(outer, b.scale)); return; }
+    if (b.at) { const x = snap(b.at[0]), z = snap(b.at[1]); s = [x, gh(x, z), z]; } else s = spot(w + 2, T.treeLine + 6);
     if (!s) return; const g = makeBuild(b); g.position.set(s[0], s[1] - 0.2, s[2]); worldG.add(g); });
   renderer.shadowMap.needsUpdate = true;
 }
@@ -404,7 +441,7 @@ function renderHist() { const h = $('hist'); h.textContent = '';
   hist.forEach(it => { const b = document.createElement('button'); b.textContent = it.prompt; b.title = it.prompt; b.onclick = () => { $('prompt').value = it.prompt; load(sanitize(it.spec)); status('Loaded from history.'); }; h.appendChild(b); }); }
 function saveHist(prompt, spec) { hist = [{ prompt, spec }, ...hist.filter(x => x.prompt !== prompt)].slice(0, 8); try { localStorage.setItem('sf-hist', JSON.stringify(hist)); } catch (e) {} renderHist(); }
 function load(sp) {
-  buildWorld(sp); applySpec(sp); extras.rebuild(); updateEnv(true);
+  buildWorld(sp); applySpec(sp); extras.rebuild(); updateEnv(true); frameShip();
   $('wname').textContent = sp.name; $('wtag').textContent = sp.tagline; const t = $('title'); t.classList.remove('in'); void t.offsetWidth; t.classList.add('in');
   try { history.replaceState(null, '', '#s=' + enc(sp)); } catch (e) {}
 }
@@ -415,10 +452,10 @@ async function generate(prompt, refine) {
   let sp, src, key = '', model = '', provider = 'auto', base = ''; try { key = localStorage.getItem('sf-key') || ''; model = localStorage.getItem('sf-model') || ''; provider = localStorage.getItem('sf-prov') || 'auto'; base = localStorage.getItem('sf-base') || ''; } catch (e) {}
   try {
     if (key) { sp = sanitize(await askAI(ask, key, { provider, model, base })); src = 'the AI'; }
-    else { sp = sanitize(localInterpret(prompt)); src = 'the offline engine (add an API key for full AI)'; }
+    else { sp = sanitize(localInterpret(prompt)); src = 'the OFFLINE engine - no API key saved, so it only understands keywords. Click Key at the top to turn on full AI'; }
   } catch (e) { sp = sanitize(localInterpret(prompt)); src = 'the offline engine (AI error: ' + e.message + ')'; }
   busy(true, 'Building terrain, forests and lighting...'); await tick();
-  load(sp); saveHist(prompt, sp); status('Built by ' + src + '.'); busy(false);
+  load(sp); saveHist(prompt, sp); status('Built by ' + src + '. ' + sp.builds.length + ' structure(s), ' + (sp.style === 'blocky' ? 'blocky' : 'smooth') + ' style.'); busy(false);
 }
 $('gen').onclick = () => generate($('prompt').value);
 $('refine').onclick = () => generate($('prompt').value, true);
@@ -455,7 +492,7 @@ function adapt(dt) {
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime; frame++;
   waterU.uTime.value = t; tu.uTime.value = t; grade.uniforms.uTime.value = t % 100;
-  applyTime(dt); fx.update(dt, t); extras.update(dt, t); updateEnv(false);
+  applyTime(dt); fx.update(dt, t); extras.update(dt, t); updateEnv(false); updateFloaters(t); updateSprays(dt);
   const night = clamp(1 - dayK * 1.4, 0, 1), wet = clamp((0.95 - terrain.material.roughness) / 0.5, 0, 1);
   tu.uWet.value = wet; tu.uCaus.value = S.caus * dayK * (1 - stormK * 0.6); waterU.uRain.value = stormK * SP.sky.rain;
   if (ctx.lampMat) ctx.lampMat.emissiveIntensity = night * 5;
