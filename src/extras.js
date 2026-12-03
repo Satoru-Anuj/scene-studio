@@ -172,7 +172,7 @@ export function initExtras({ scene, camera, controls, renderer, gui, getHeight, 
       const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
       const r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
       if (f) pl.moveForward(f * sp); if (r) pl.moveRight(r * sp);
-      camera.position.x = clamp(camera.position.x, -250, 250); camera.position.z = clamp(camera.position.z, -250, 250);
+      const LIM = globalThis.__SF_INF ? 1e9 : 250; camera.position.x = clamp(camera.position.x, -LIM, LIM); camera.position.z = clamp(camera.position.z, -LIM, LIM);
       if (h(camera.position.x, camera.position.z) < w - 1.2) { camera.position.x = ox; camera.position.z = oz; }
       const gh = Math.max(h(camera.position.x, camera.position.z), w);
       camera.position.y += (gh + 1.8 - camera.position.y) * Math.min(dt * 10, 1);

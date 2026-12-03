@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { initEffects } from './effects.js';
 import { initExtras } from './extras.js';
+import { createStream } from './stream.js';
 import { DEFAULT, PRESETS, deep, sanitize, localInterpret, randomPrompt } from './recipe.js';
 import { askAI } from './ai.js';
 
@@ -125,17 +126,17 @@ const HR = 256, hmap = new B.DataTexture(new Float32Array(HR * HR), HR, HR, B.Re
 hmap.wrapS = hmap.wrapT = B.ClampToEdgeWrapping; hmap.magFilter = hmap.minFilter = renderer.extensions.has('OES_texture_float_linear') ? B.LinearFilter : B.NearestFilter;
 const waterU = { uTime: { value: 0 }, uSunDir: { value: new B.Vector3(0, 1, 0) }, uSunColor: { value: new B.Color(1, 1, 1) }, uSky: { value: new B.Color(0x88b8ee) },
   uDeep: { value: new B.Color(0x06303f) }, uShallow: { value: new B.Color(0x1f8d98) }, uFog: { value: new B.Color(0xa8c8e8) }, uFogDensity: { value: 0.0035 },
-  uH: { value: hmap }, uLevel: { value: 0 }, uRain: { value: 0 }, uBl: { value: 0 }, uHalf: { value: S2 } };
+  uH: { value: hmap }, uCen: { value: new B.Vector2(0, 0) }, uLevel: { value: 0 }, uRain: { value: 0 }, uBl: { value: 0 }, uHalf: { value: S2 } };
 const water = new B.Mesh(new B.PlaneGeometry(2400, 2400, 200, 200).rotateX(-Math.PI / 2), new B.ShaderMaterial({
   uniforms: waterU, transparent: true, depthWrite: false,
   vertexShader: `uniform float uTime; varying vec3 vW;
     float wave(vec2 p){ return sin(p.x*.18+uTime*.9)*.35 + sin(p.y*.23-uTime*1.1)*.3 + sin((p.x+p.y)*.5+uTime*1.7)*.12; }
     void main(){ vec3 p = position; p.y += wave(p.xz); vec4 w = modelMatrix*vec4(p,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `uniform float uTime,uFogDensity,uLevel,uRain,uBl,uHalf; uniform vec3 uSunDir,uSunColor,uSky,uDeep,uShallow,uFog; uniform sampler2D uH; varying vec3 vW;
+  fragmentShader: `uniform float uTime,uFogDensity,uLevel,uRain,uBl,uHalf; uniform vec3 uSunDir,uSunColor,uSky,uDeep,uShallow,uFog; uniform sampler2D uH; uniform vec2 uCen; varying vec3 vW;
     float hs(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     void main(){
       vec2 p = vW.xz;
-      float gh = texture2D(uH, clamp(p/(2.*uHalf)+.5, 0., 1.)).r;
+      float gh = texture2D(uH, clamp((p-uCen)/(2.*uHalf)+.5, 0., 1.)).r;
       float depth = max(uLevel - gh, 0.);
       vec3 n = vec3(-(cos(p.x*.18+uTime*.9)*.063+cos((p.x+p.y)*.5+uTime*1.7)*.06+cos(p.x*1.9+uTime*2.3)*.095), 1.,
                     -(cos(p.y*.23-uTime*1.1)*.069+cos((p.x+p.y)*.5+uTime*1.7)*.06+cos(p.y*2.4-uTime*2.8)*.12));
@@ -415,7 +416,7 @@ function setQuality(name) {
   const q = Q[name]; dprNow = Math.min(q.dpr, devicePixelRatio || 1);
   renderer.setPixelRatio(dprNow); composer.setPixelRatio(dprNow); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
   sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  grPass.enabled = !!q.god; if ($('qual')) $('qual').textContent = 'Quality: ' + name; buildWorld(SP);
+  grPass.enabled = !!q.god; if ($('qual')) $('qual').textContent = 'Quality: ' + name; if (INF) stream.rebuildAll(); else buildWorld(SP);
 }
 
 function applySpec(sp) {
@@ -430,6 +431,32 @@ function applySpec(sp) {
 
 const extras = initExtras({ scene, camera, controls, renderer, gui, getHeight: () => ghFn, getSpec: () => SP, getStorm: () => stormK, getDay: () => dayK });
 
+/* ---------- infinite streaming world ---------- */
+let INF = false; globalThis.__SF_INF = false;
+const stream = createStream({ scene, camera, controls, material: tmat, hmap, waterU, getQuality: () => qName, isWalking: () => extras.walking });
+function setInfinite(on) {
+  INF = on; globalThis.__SF_INF = on; $('inf').classList.toggle('on', on);
+  if (on) {
+    terrain.visible = false; skirt.visible = false; worldG.visible = false; tmat.map = null; tmat.needsUpdate = true;
+    waterU.uHalf.value = 512; waterU.uBl.value = 0; waterU.uLevel.value = SP.water.level; tu.uWater.value = SP.water.level; water.position.y = SP.water.level; water.visible = SP.water.level > -19;
+    controls.maxDistance = 900; stream.enable(SP); ghFn = stream.height; extras.rebuild();
+    status('Infinite world on. W A S D flies, Q and E change height, Shift is faster, F walks. Chunks stream in around you.');
+  } else {
+    stream.disable(); terrain.visible = true; skirt.visible = true; worldG.visible = true;
+    waterU.uHalf.value = S2; waterU.uCen.value.set(0, 0); water.position.x = 0; water.position.z = 0; controls.maxDistance = 520;
+    if (clouds) { clouds.position.x = 0; clouds.position.z = 0; extraClouds.forEach(c => { c.position.x = 0; c.position.z = 0; }); }
+    load(SP); status('Island mode.');
+  }
+}
+function infTick(dt) {
+  sky.position.copy(camera.position); stars.position.copy(camera.position);
+  if (!INF) return;
+  stream.update(dt);
+  water.position.x = Math.round(camera.position.x / 12) * 12; water.position.z = Math.round(camera.position.z / 12) * 12;
+  if (clouds) { clouds.position.x = camera.position.x; clouds.position.z = camera.position.z; extraClouds.forEach(c => { c.position.x = camera.position.x; c.position.z = camera.position.z; }); }
+}
+$('inf').onclick = () => setInfinite(!INF);
+
 /* ---------- UI wiring ---------- */
 const status = t => { $('status').textContent = t; };
 const busy = (on, t) => { $('busy').classList.toggle('on', on); if (t) $('busytxt').textContent = t; };
@@ -441,7 +468,8 @@ function renderHist() { const h = $('hist'); h.textContent = '';
   hist.forEach(it => { const b = document.createElement('button'); b.textContent = it.prompt; b.title = it.prompt; b.onclick = () => { $('prompt').value = it.prompt; load(sanitize(it.spec)); status('Loaded from history.'); }; h.appendChild(b); }); }
 function saveHist(prompt, spec) { hist = [{ prompt, spec }, ...hist.filter(x => x.prompt !== prompt)].slice(0, 8); try { localStorage.setItem('sf-hist', JSON.stringify(hist)); } catch (e) {} renderHist(); }
 function load(sp) {
-  buildWorld(sp); applySpec(sp); extras.rebuild(); updateEnv(true); frameShip();
+  if (INF) { SP = sp; applySpec(sp); water.position.y = sp.water.level; water.visible = sp.water.level > -19; waterU.uLevel.value = sp.water.level; tu.uWater.value = sp.water.level; stream.setSpec(sp); extras.rebuild(); updateEnv(true); }
+  else { buildWorld(sp); applySpec(sp); extras.rebuild(); updateEnv(true); frameShip(); }
   $('wname').textContent = sp.name; $('wtag').textContent = sp.tagline; const t = $('title'); t.classList.remove('in'); void t.offsetWidth; t.classList.add('in');
   try { history.replaceState(null, '', '#s=' + enc(sp)); } catch (e) {}
 }
@@ -505,7 +533,7 @@ function adapt(dt) {
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime; frame++;
   waterU.uTime.value = t; tu.uTime.value = t; grade.uniforms.uTime.value = t % 100;
-  applyTime(dt); fx.update(dt, t); extras.update(dt, t); updateEnv(false); updateFloaters(t); updateSprays(dt);
+  applyTime(dt); fx.update(dt, t); extras.update(dt, t); updateEnv(false); updateFloaters(t); updateSprays(dt); infTick(dt);
   const night = clamp(1 - dayK * 1.4, 0, 1), wet = clamp((0.95 - terrain.material.roughness) / 0.5, 0, 1);
   tu.uWet.value = wet; tu.uCaus.value = S.caus * dayK * (1 - stormK * 0.6); waterU.uRain.value = stormK * SP.sky.rain;
   if (ctx.lampMat) ctx.lampMat.emissiveIntensity = night * 5;
