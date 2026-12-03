@@ -11,7 +11,7 @@ export async function askGemini(prompt, key, model) {
     });
     const j = await r.json().catch(() => ({})); return { r, j };
   };
-  let { r, j } = await call(model || 'gemini-3.7-flash');
+  let { r, j } = await call(model || 'gemini-3.8-flash');
   if (r.status === 404) ({ r, j } = await call('gemini-flash-latest'));
   if (!r.ok) throw new Error(r.status === 429 ? 'rate limit reached, wait a minute' : r.status === 400 || r.status === 403 ? 'key rejected: ' + ((j.error && j.error.message) || r.status) : (j.error && j.error.message) || 'HTTP ' + r.status);
   const txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(x => x.text || '').join('');
@@ -22,7 +22,7 @@ export async function askGemini(prompt, key, model) {
 export function detectProvider(key) {
   if (key.startsWith('sk-ant-')) return 'anthropic';
   if (key.startsWith('sk-or-')) return 'openrouter';
-  if (key.startsWith('AIza')) return 'gemini';
+  if (key.startsWith('AIza') || key.startsWith('AQ.')) return 'gemini';
   return 'openai';
 }
 const MODELS = { openai: 'gpt-5.2', anthropic: 'claude-haiku-5-5', openrouter: 'openrouter/auto', custom: '' };
