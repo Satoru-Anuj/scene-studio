@@ -8,7 +8,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { initEffects } from './effects.js';
-import { DEFAULT, PRESETS, deep, sanitize, localInterpret, askGemini, randomPrompt } from './ai.js';
+import { initExtras } from './extras.js';
+import { DEFAULT, PRESETS, deep, sanitize, localInterpret, askGemini, askAI, randomPrompt } from './ai.js';
 
 const $ = id => document.getElementById(id);
 const B = THREE, lerp = B.MathUtils.lerp, clamp = B.MathUtils.clamp;
@@ -273,22 +274,24 @@ function renderHist() {
 }
 function saveHist(prompt, spec) { hist = [{ prompt, spec }, ...hist.filter(x => x.prompt !== prompt)].slice(0, 8); try { localStorage.setItem('sf-hist', JSON.stringify(hist)); } catch (e) {} renderHist(); }
 function load(sp) {
-  buildWorld(sp); applySpec(sp);
+  buildWorld(sp); applySpec(sp); extras.rebuild();
   $('wname').textContent = sp.name; $('wtag').textContent = sp.tagline; const t = $('title'); t.classList.remove('in'); void t.offsetWidth; t.classList.add('in');
   try { history.replaceState(null, '', '#s=' + enc(sp)); } catch (e) {}
 }
-async function generate(prompt) {
+async function generate(prompt, refine) {
   prompt = prompt.trim(); if (!prompt) return status('Type a description first.');
+  const ask = refine ? 'Current world JSON: ' + JSON.stringify(SP) + '\nChange request: ' + prompt + '\nReturn the complete updated world JSON.' : prompt;
   busy(true, 'Dreaming up your world...'); await tick();
-  let sp, src, key = '', model = ''; try { key = localStorage.getItem('sf-key') || ''; model = localStorage.getItem('sf-model') || ''; } catch (e) {}
+  let sp, src, key = '', model = '', provider = 'auto', base = ''; try { key = localStorage.getItem('sf-key') || ''; model = localStorage.getItem('sf-model') || ''; provider = localStorage.getItem('sf-prov') || 'auto'; base = localStorage.getItem('sf-base') || ''; } catch (e) {}
   try {
-    if (key) { sp = sanitize(await askGemini(prompt, key, model)); src = 'Gemini'; }
-    else { sp = sanitize(localInterpret(prompt)); src = 'the offline engine (add a free Gemini key for full AI)'; }
+    if (key) { sp = sanitize(await askAI(ask, key, { provider, model, base })); src = 'the AI'; }
+    else { sp = sanitize(localInterpret(prompt)); src = 'the offline engine (add an API key for full AI)'; }
   } catch (e) { sp = sanitize(localInterpret(prompt)); src = 'the offline engine (AI error: ' + e.message + ')'; }
   busy(true, 'Building terrain, forests and lighting...'); await tick();
   load(sp); saveHist(prompt, sp); status('Built by ' + src + '.'); busy(false);
 }
 $('gen').onclick = () => generate($('prompt').value);
+$('refine').onclick = () => generate($('prompt').value, true);
 $('prompt').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) generate($('prompt').value); });
 $('dice').onclick = () => { const p = randomPrompt(); $('prompt').value = p; generate(p); };
 Object.keys(PRESETS).forEach(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = async () => { busy(true, 'Building ' + k + '...'); await tick(); $('prompt').value = k; load(sanitize(deep(DEFAULT, PRESETS[k]))); busy(false); status('Preset loaded.'); }; $('presets').appendChild(b); });
@@ -298,11 +301,13 @@ $('vary').onclick = async () => { busy(true, 'New variation...'); await tick(); 
 $('exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(SP, null, 1)], { type: 'application/json' })); a.download = 'world.json'; a.click(); };
 $('imp').onclick = () => { const t = prompt('Paste world JSON:'); if (!t) return; try { load(sanitize(JSON.parse(t))); status('Imported.'); } catch (e) { status('That JSON could not be read.'); } };
 $('link').onclick = async () => { try { await navigator.clipboard.writeText(location.href); status('Share link copied.'); } catch (e) { status('Copy the address bar to share this world.'); } };
-$('set').onclick = () => { try { $('key').value = localStorage.getItem('sf-key') || ''; $('model').value = localStorage.getItem('sf-model') || ''; } catch (e) {} $('modal').classList.add('on'); };
+$('set').onclick = () => { try { $('key').value = localStorage.getItem('sf-key') || ''; $('model').value = localStorage.getItem('sf-model') || ''; $('prov').value = localStorage.getItem('sf-prov') || 'auto'; $('base').value = localStorage.getItem('sf-base') || ''; } catch (e) {} $('modal').classList.add('on'); };
 $('kclose').onclick = () => $('modal').classList.remove('on');
-$('ksave').onclick = () => { try { localStorage.setItem('sf-key', $('key').value.trim()); localStorage.setItem('sf-model', $('model').value.trim()); } catch (e) {} $('modal').classList.remove('on'); status($('key').value.trim() ? 'Key saved. Gemini is on.' : 'Key cleared. Offline engine is on.'); };
+$('ksave').onclick = () => { try { localStorage.setItem('sf-key', $('key').value.trim()); localStorage.setItem('sf-model', $('model').value.trim()); localStorage.setItem('sf-prov', $('prov').value); localStorage.setItem('sf-base', $('base').value.trim()); } catch (e) {} $('modal').classList.remove('on'); status($('key').value.trim() ? 'Key saved. AI is on.' : 'Key cleared. Offline engine is on.'); };
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) document.body.classList.toggle('hide'); });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+const extras = initExtras({ scene, camera, controls, renderer, gui, getHeight: () => heightFn, getSpec: () => SP, getStorm: () => stormK, getDay: () => dayK });
 
 /* ---------- start ---------- */
 renderHist();
@@ -315,10 +320,10 @@ const clock = new B.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
   waterU.uTime.value = t; grade.uniforms.uTime.value = t % 100;
-  applyTime(dt); fx.update(dt, t);
+  applyTime(dt); fx.update(dt, t); extras.update(dt, t);
   const night = clamp(1 - dayK * 1.4, 0, 1);
   if (ctx.lampMat) ctx.lampMat.emissiveIntensity = night * 5;
   ctx.lights.forEach((o, i) => { o.l.intensity = (o.always ? 1 : night) * o.base * (0.9 + 0.1 * Math.sin(t * 11 + i * 3) * Math.sin(t * 7.3 + i)); });
   ctx.beams.forEach(b => { b.pivot.rotation.y = t * 0.8 + b.phase; b.mat.opacity = night * 0.28; });
-  controls.update(); composer.render();
+  if (!extras.walking) controls.update(); composer.render();
 });

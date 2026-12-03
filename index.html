@@ -20,12 +20,12 @@ textarea:focus,input:focus{border-color:var(--a)}
 button{font:inherit;color:inherit;background:rgba(255,255,255,.08);border:1px solid var(--b);border-radius:10px;padding:8px 12px;cursor:pointer}
 button:hover{background:rgba(255,255,255,.16)}
 button.pri{flex:1;font-weight:600;background:linear-gradient(90deg,var(--a),var(--a2));color:#06121a;border:0}
-h5{margin:6px 0 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.55}
+button.on{background:var(--a);color:#06121a}h5{margin:6px 0 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.55}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips.col{flex-direction:column}
 .chips button{font-size:12px;padding:5px 10px;border-radius:99px;text-align:left}
 .chips.col button{border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #status{margin-top:auto;font-size:12px;opacity:.7;line-height:1.35}
-#tools{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;background:var(--g);border:1px solid var(--b);border-radius:99px;padding:6px;backdrop-filter:blur(18px)}
+#tools{position:fixed;top:14px;left:346px;right:14px;width:fit-content;margin:0 auto;flex-wrap:wrap;justify-content:center;display:flex;gap:6px;background:var(--g);border:1px solid var(--b);border-radius:99px;padding:6px;backdrop-filter:blur(18px)}
 #tools button{border-radius:99px;padding:7px 11px;font-size:13px}
 #tools button.on{background:var(--a);color:#06121a}
 #title{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 2px 18px #000}
@@ -36,11 +36,11 @@ h5{margin:6px 0 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;o
 #modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:30}
 #modal.on{display:flex}
 #modal div{background:#171a26;border:1px solid var(--b);border-radius:16px;padding:18px;width:min(440px,92vw);display:flex;flex-direction:column;gap:10px}
-#modal input{background:#0006;border:1px solid var(--b);color:inherit;border-radius:9px;padding:9px;font:inherit}
+#modal input,#modal select{background:#0006;border:1px solid var(--b);color:inherit;border-radius:9px;padding:9px;font:inherit}
 #modal a{color:var(--a)}#modal small{opacity:.65;line-height:1.4}
 #hud{position:fixed;right:14px;bottom:10px;font-size:11px;opacity:.55;pointer-events:none}
 .lil-gui.root{top:64px!important;right:12px!important}
-@media(max-width:800px){#panel{top:auto;left:8px;right:8px;width:auto;height:44vh;bottom:8px}#tools{flex-wrap:wrap;width:92vw;border-radius:16px;justify-content:center}.lil-gui.root{display:none}}
+@media(max-width:800px){#panel{top:auto;left:8px;right:8px;width:auto;height:44vh;bottom:8px}#tools{left:0;right:0;flex-wrap:wrap;width:92vw;border-radius:16px;justify-content:center}.lil-gui.root{display:none}}
 </style>
 </head>
 <body>
@@ -48,7 +48,7 @@ h5{margin:6px 0 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;o
   <aside id="panel">
     <div class="brand"><div class="logo"></div><div><b>SCENE FORGE</b><small>describe it. get a world.</small></div></div>
     <textarea id="prompt" rows="4" placeholder="e.g. a neon alien coast under a purple thunderstorm at night"></textarea>
-    <div class="row"><button id="gen" class="pri">Generate world</button><button id="dice" title="Surprise me">&#127922;</button></div>
+    <div class="row"><button id="gen" class="pri">Generate world</button><button id="dice" title="Surprise me">&#127922;</button><button id="refine" title="Apply the text as a change to the current world">Refine</button><button id="mic" title="Speak your prompt">&#127908;</button></div>
     <h5>Presets</h5><div id="presets" class="chips"></div>
     <h5>Recent</h5><div id="hist" class="chips col"></div>
     <div id="status">Ready.</div>
@@ -57,6 +57,9 @@ h5{margin:6px 0 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;o
     <button id="shot" title="Save screenshot">&#128247; Shot</button>
     <button id="cine" title="Cinematic camera">&#127916; Cinematic</button>
     <button id="vary" title="New variation (same recipe, new seed)">&#127922; Variation</button>
+    <button id="walk" title="First-person walk (F)">&#128694; Walk</button>
+    <button id="snd" title="Ambient sound">&#128266; Sound</button>
+    <button id="rec" title="Record a video">&#9210; Record</button>
     <button id="exp" title="Download recipe JSON">&#11015; Export</button>
     <button id="imp" title="Paste recipe JSON">&#11014; Import</button>
     <button id="link" title="Copy share link">&#128279; Link</button>
@@ -67,10 +70,12 @@ h5{margin:6px 0 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;o
 </div>
 <div id="busy"><div class="spin"></div><span id="busytxt">Working...</span></div>
 <div id="modal"><div>
-  <b>Free Gemini API key</b>
+  <b>AI provider key</b>
   <small>Get one free at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. It is stored only in this browser (localStorage) and sent only to Google. Without a key the offline engine is used.</small>
   <input id="key" type="password" placeholder="Paste API key" autocomplete="off" />
-  <input id="model" placeholder="Model (default gemini-3.7-flash)" />
+  <select id="prov"><option value="auto">Provider: auto-detect from key</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic (Claude)</option><option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="custom">Other OpenAI-compatible</option></select>
+  <input id="model" placeholder="Model (optional, blank = default)" />
+  <input id="base" placeholder="Base URL (only for Other, e.g. https://api.deepseek.com/v1)" />
   <div class="row"><button id="ksave" class="pri">Save</button><button id="kclose">Close</button></div>
 </div></div>
 <script type="module" src="/src/main.js"></script>
