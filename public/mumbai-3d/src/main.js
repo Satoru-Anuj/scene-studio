@@ -102,7 +102,7 @@ function makeTaxiMode(){
  if(!fromPoi||!targetPoi){toast('Choose both an origin and a destination');return;}
  const from=project(fromPoi.lon,fromPoi.lat),to=project(targetPoi.lon,targetPoi.lat);
  if(fromPoi.id===targetPoi.id){toast('Choose two different locations');return;}
- Promise.all([world.loadAround(from.x,from.z,2),world.loadAround(to.x,to.z,2)]).then(()=>{
+ Promise.all([world.loadAround(from.x,from.z,2),world.loadAround(to.x,to.z,2),world.loadCorridor(from.x,from.z,to.x,to.z)]).then(()=>{
   routeNavigator.ready=false;routeNavigator.build();
   const path=routeNavigator.route(from,to);
   if(!path){toast('No connected route in the currently imported road tiles.');return;}
@@ -184,7 +184,7 @@ function animate(){
  }
  if(rain){const a=rain.geometry.attributes.position;for(let i=0;i<a.count;i++){a.array[i*3+1]-=dt*450;if(a.array[i*3+1]<0)a.array[i*3+1]=900;}a.needsUpdate=true;rain.position.set(camera.position.x,0,camera.position.z);}
  orbit.update();
- if(frame%35===0){updateMiniMap();if(mode==='city')world.loadAround(orbit.target.x,orbit.target.z,1);}
+ if(frame%35===0){updateMiniMap();const anchor=mode==='city'?orbit.target:mode==='walk'?camera.position:mode==='drive'&&taxi?taxi.group.position:mode==='transit'&&train?train.group.position:null;if(anchor)world.loadAround(anchor.x,anchor.z,1);}
  renderer.render(scene,camera);
 }
 animate();
