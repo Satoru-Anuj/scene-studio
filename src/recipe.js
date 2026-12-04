@@ -17,6 +17,30 @@ export const DEFAULT = {
 };
 
 export const PRESETS = {
+  'Matterhorn': { name: 'Matterhorn', tagline: 'The Swiss Alps at first light', seed: 11, place: { name: 'Matterhorn, Switzerland', lat: 45.9763, lon: 7.6586, radius: 14, mpu: 6, exg: 1.3, treeM: 2200, snowM: 3000 },
+    terrain: { rough: 1.2, palette: { sand: '#bdb5a2', grass: '#6f9a4a', forest: '#2f5f3a', rock: '#86827a', snow: '#f6f9ff' } }, water: { deep: '#14465a', shallow: '#4fb5b0' },
+    veg: { type: 'pine', density: 0.9, color: '#2b5e37' }, sky: { time: 7.4, auto: false, storm: 0, cloud: 0.35, fog: 0.0013, wind: 0.6 }, post: { bloom: 0.45, vignette: 0.35, saturation: 1.15, contrast: 1.1, exposure: 0.62 } },
+  'Mount Fuji': { name: 'Mount Fuji', tagline: 'A perfect cone above the Japanese forests', seed: 23, place: { name: 'Mount Fuji, Japan', lat: 35.3606, lon: 138.7274, radius: 24, mpu: 9, exg: 1.5, treeM: 2400, snowM: 3100 },
+    terrain: { palette: { sand: '#8a8576', grass: '#5f8f43', forest: '#2f5f38', rock: '#5b5650', snow: '#f4f6fb' } }, water: { deep: '#0b3d5a', shallow: '#3da6b4' },
+    veg: { type: 'pine', density: 0.9, color: '#2a5a35' }, sky: { time: 17.3, auto: false, storm: 0, cloud: 0.4, fog: 0.0013, wind: 0.5 }, post: { bloom: 0.55, vignette: 0.4, saturation: 1.2, contrast: 1.1, exposure: 0.6 } },
+  'Grand Canyon': { name: 'Grand Canyon', tagline: 'Two billion years of rock in the evening sun', seed: 31, place: { name: 'Grand Canyon, USA', lat: 36.1069, lon: -112.1129, radius: 24, mpu: 9, exg: 1.5, treeM: 2300, snowM: 9000 },
+    terrain: { palette: { sand: '#d9b583', grass: '#b79b62', forest: '#7f8a4c', rock: '#b0643b', snow: '#e9dcc8' } }, water: { deep: '#3a6a60', shallow: '#6fb8a8' },
+    veg: { type: 'round', density: 0.25, color: '#7d8a4a' }, sky: { time: 17.6, auto: false, storm: 0, cloud: 0.15, fog: 0.001, wind: 0.4 }, post: { bloom: 0.5, saturation: 1.25, contrast: 1.12, exposure: 0.6 } },
+  'Lofoten': { name: 'Lofoten', tagline: 'Arctic peaks straight out of the sea', seed: 47, place: { name: 'Lofoten, Norway', lat: 68.2, lon: 13.6, radius: 28, mpu: 9, exg: 1.5, treeM: 300, snowM: 900 },
+    terrain: { palette: { sand: '#cfc7b0', grass: '#6d8a55', forest: '#3e5e44', rock: '#6f7478', snow: '#f2f6fa' } }, water: { deep: '#0a3550', shallow: '#3aa8b0' },
+    veg: { type: 'round', density: 0.3, color: '#5a8a4a' }, sky: { time: 20, auto: false, storm: 0, cloud: 0.5, fog: 0.0016, wind: 1 }, post: { bloom: 0.5, vignette: 0.4, saturation: 1.05, contrast: 1.1, exposure: 0.62 } },
+  'Santorini': { name: 'Santorini', tagline: 'A drowned volcano above the Aegean', seed: 53, place: { name: 'Santorini, Greece', lat: 36.4, lon: 25.43, radius: 14, mpu: 5, exg: 1.6, treeM: 600, snowM: 9000 },
+    terrain: { palette: { sand: '#eadfc0', grass: '#b3a972', forest: '#8d9a5a', rock: '#8f8576', snow: '#eeeeee' } }, water: { deep: '#0a4a73', shallow: '#27b7c9' },
+    veg: { type: 'round', density: 0.1, color: '#7a8f4a' }, sky: { time: 18, auto: false, storm: 0, cloud: 0.2, fog: 0.0011, wind: 0.6 }, post: { bloom: 0.5, saturation: 1.25, contrast: 1.1, exposure: 0.62 } },
+  'Yosemite': { name: 'Yosemite', tagline: 'Granite walls over a pine valley', seed: 61, place: { name: 'Yosemite Valley, USA', lat: 37.7456, lon: -119.5936, radius: 18, mpu: 7, exg: 1.4, treeM: 3200, snowM: 3700 },
+    terrain: { palette: { sand: '#d2c79b', grass: '#6a9a46', forest: '#2f5f36', rock: '#9a958c', snow: '#f4f8ff' } }, water: { deep: '#14506a', shallow: '#4fb8b0' },
+    veg: { type: 'pine', density: 1, color: '#2a5c34' }, sky: { time: 8.2, auto: false, storm: 0, cloud: 0.3, fog: 0.0013, wind: 0.5 }, post: { bloom: 0.45, saturation: 1.15, contrast: 1.1, exposure: 0.62 } },
+  'Dolomites': { name: 'Dolomites', tagline: 'Pale limestone towers over green meadows', seed: 67, place: { name: 'Dolomites, Italy', lat: 46.4102, lon: 11.844, radius: 18, mpu: 7, exg: 1.4, treeM: 2200, snowM: 3200 },
+    terrain: { palette: { sand: '#cfc6b0', grass: '#78a24c', forest: '#35633a', rock: '#b8aea0', snow: '#f6f9ff' } }, water: { deep: '#14465a', shallow: '#4fb5b0' },
+    veg: { type: 'pine', density: 0.9, color: '#2d6038' }, sky: { time: 7.2, auto: false, storm: 0, cloud: 0.35, fog: 0.0014, wind: 0.5 }, post: { bloom: 0.5, saturation: 1.2, contrast: 1.1, exposure: 0.62 } },
+  'Mount Everest': { name: 'Mount Everest', tagline: 'The roof of the world at dawn', seed: 71, place: { name: 'Mount Everest, Nepal', lat: 27.9881, lon: 86.925, radius: 26, mpu: 14, exg: 1.2, treeM: 3800, snowM: 5200 },
+    terrain: { palette: { sand: '#a89f8c', grass: '#8c8a64', forest: '#5d6b44', rock: '#6e6a64', snow: '#ffffff' } }, water: { deep: '#14465a', shallow: '#4fb5b0' },
+    veg: { type: 'pine', density: 0.2, color: '#3a5f3a' }, sky: { time: 6.8, auto: false, storm: 0, cloud: 0.25, fog: 0.0011, wind: 0.8 }, post: { bloom: 0.55, vignette: 0.4, saturation: 1.1, contrast: 1.12, exposure: 0.65 } },
   'Sailing ship': { name: 'Voyage at 3:30', tagline: 'A galleon crosses turquoise shallows toward a distant island', seed: 17, builds: [{ lib: 'ship' }],
     terrain: { amp: 110, ridged: 0.45, treeLine: 15, snowLine: 34 }, water: { deep: '#0a4f66', shallow: '#2bd9c9' }, veg: { type: 'pine', density: 0.75 },
     props: [{ type: 'cabin', count: 2 }, { type: 'lantern', count: 6 }],
@@ -82,7 +106,8 @@ const num = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.
 const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
 const vec = (a, d, lo, hi) => [0, 1, 2].map(i => num(Array.isArray(a) ? a[i] : undefined, lo, hi, d[i]));
 
-export function sanitize(raw) {
+export function sanitize(raw) { return withPlace(raw, sanitizeBase(raw)); }
+function sanitizeBase(raw) {
   const r = raw && typeof raw === 'object' ? raw : {}, t = r.terrain || {}, p = t.palette || {}, w = r.water || {}, v = r.veg || {}, s = r.sky || {}, o = r.post || {}, sc = r.space || {};
   const D = DEFAULT, DT = D.terrain, DP = DT.palette;
   let total = 0;
@@ -164,7 +189,21 @@ Schema (all fields optional, fill many):
 "props":[{"type":"cabin|tower|lighthouse|crystal|rock|ruin|lantern","count":1-12,"color":"#hex (crystal only)"}],
 "builds":[{"name":"...","at":[x,z] optional within +-200,"scale":0.2-6,"parts":[{"s":"box|sphere|cylinder|cone|pyramid|torus","p":[x,y,z] meters from the build base (y up, 0 = ground),"r":[degX,degY,degZ],"z":[sizeX,sizeY,sizeZ] meters (cylinder/cone/sphere: X and Z are diameters),"c":"#hex","e":0-4 glow strength, optional}]}],
 "space":{"earth":true shows planet Earth in the sky,"stars":0-1},
+"place":{"name":"Matterhorn, Switzerland","lat":45.9763,"lon":7.6586,"radius":4-60 (km half-width, default 20),"mpu":2-40 (meters per world unit, default 8),"exg":0.5-3 (height exaggeration, default 1.4),"treeM":optional tree line in meters,"snowM":optional snow line in meters},
+REAL PLACES: if the description names a real-world location (city, mountain, canyon, coast, island, national park), include "place" with accurate latitude and longitude of its most recognizable point. The engine then downloads real elevation data for that area, so choose palette, veg (type and color), water colors and weather to fit that region's real climate and season. Omit builds and props for real places.
 Extra build fields: "lib":"ship|rocket|windmill|castle" uses a detailed ready-made model (ALWAYS prefer lib for ships, boats, rockets, windmills and castles; you may still set "at","scale","rot"). "float":true places a build on the water surface and makes it bob (ships, boats). "rot":yaw degrees.
 "sky":{"time":0-24 (6 sunrise, 12 noon, 15.5 = 3:30 PM, 18 sunset, 23 night),"auto":false freezes time,"storm":0-1 (0.2-0.4 light rain, 0.6+ thunderstorm with lightning),"cloud":0-1,"fog":0-0.02,"wind":0-3,"rain":0-1},
 "post":{"bloom":0-2,"vignette":0-1,"grain":0-0.2,"aberration":0-0.01,"saturation":0-2,"contrast":0.5-1.5,"exposure":0.3-1.2}}
 Rules: hex colors only. Use "builds" for anything that is not a standard prop (rocket, castle, spaceship, bridge, pyramid, windmill, statue, houses, city blocks, ships). Compose recognizable structures from 10-60 parts, up to 6 builds. A cabin is about 5 m wide, a person about 1.8 m. Water level 0 with base near -7 makes an island. Night scenes: time 22-24, auto false, add lanterns, cabins, crystals or glowing parts (e) for light. For the Moon: atmosphere 0, island 0, base 2, grey palette, craters 40-70, water level -20, veg none, space.earth true, sky.cloud 0 and fog 0. Keep total prop count under 30. For any ship, boat or sailing vessel use a build with "lib":"ship" (it floats, has sails and rigging lanterns). Ship scenes usually need: island 1, shallow water "#2bd9c9", deep water "#0a4f66", cabins and lanterns as props when requested, light rain storm 0.3, cloud 0.5, time 15.5 for 3:30 PM.`;
+/* Real-place recipes: coordinates + climate-derived tree and snow lines. */
+function withPlace(raw, o) {
+  const p = raw && raw.place; if (!p || typeof p !== 'object') return o;
+  const lat = num(p.lat, -85, 85, NaN), lon = num(p.lon, -180, 180, NaN); if (!Number.isFinite(lat) || !Number.isFinite(lon)) return o;
+  const mpu = num(p.mpu, 2, 40, 8), exg = num(p.exg, 0.5, 3, 1.4), k = exg / mpu, a = Math.abs(lat);
+  const treeM = num(p.treeM, 100, 6000, Math.max(250, 4100 - 3700 * Math.pow(Math.min(a, 70) / 70, 1.3))), snowM = num(p.snowM, 200, 9000, treeM + 800);
+  o.place = { name: String(p.name || o.name).slice(0, 60), lat, lon, radius: num(p.radius, 4, 60, 20), mpu, exg, treeM, snowM };
+  o.style = 'smooth'; o.water.level = 0; o.atmosphere = 1;
+  o.terrain.treeLine = Math.min(4000, Math.max(3, treeM * k)); o.terrain.snowLine = Math.min(5000, Math.max(o.terrain.treeLine + 4, snowM * k));
+  if (!(raw.sky && raw.sky.fog != null)) o.sky.fog = 0.0012;
+  return o;
+}

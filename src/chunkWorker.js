@@ -1,5 +1,5 @@
 /* Generates chunk data off the main thread: heights, normals, colours and tree positions. */
-import { makeInfHeight, hash } from './terrain.js';
+import { makeInfHeight, makeRealHeight, hash } from './terrain.js';
 let H = null, SP = null, PAL = null;
 const CS = 64;
 const s2l = c => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
@@ -33,12 +33,12 @@ function chunk(m) {
   }
   let tr = new Float32Array(0);
   if (trees && V.type !== 'none' && V.density > 0) {
-    const rnd = mulberry((cx * 73856093) ^ (cz * 19349663) ^ (SP.seed * 83492791)), target = Math.round(64 * V.density * (tf || 1)), out = [];
+    const rnd = mulberry((cx * 73856093) ^ (cz * 19349663) ^ (SP.seed * 83492791)), target = Math.round((SP.place ? 150 : 64) * V.density * (tf || 1)), out = [];
     const lo = V.type === 'palm' ? w + 1 : w + 1.6, hi = V.type === 'palm' ? w + 6 : V.type === 'cactus' ? T.treeLine + 10 : T.treeLine + 1;
     for (let tries = 0; tries < target * 8 && out.length < target * 6; tries++) {
       const x = x0 + rnd() * CS, z = z0 + rnd() * CS, h = H(x, z);
       if (h < lo || h > hi || Math.abs(H(x + 1.5, z) - h) > 1.6 || Math.abs(H(x, z + 1.5) - h) > 1.6) continue;
-      out.push(x, h, z, 0.8 + rnd() * 0.9, rnd() * 6.283, 0.75 + rnd() * 0.45);
+      out.push(x, h, z, (0.8 + rnd() * 0.9) * (SP.place ? Math.min(1, Math.max(0.3, 26 / (SP.place.mpu * 9))) : 1), rnd() * 6.283, 0.75 + rnd() * 0.45);
       if (out.length >= target * 6) break;
     }
     tr = new Float32Array(out);
@@ -54,7 +54,7 @@ function hm(m) {
 
 self.onmessage = e => {
   const m = e.data;
-  if (m.type === 'init') { SP = m.spec; H = makeInfHeight(SP); const p = SP.terrain.palette; PAL = { sand: rgb(p.sand), grass: rgb(p.grass), forest: rgb(p.forest), rock: rgb(p.rock), snow: rgb(p.snow) }; }
+  if (m.type === 'init') { SP = m.spec; H = m.grid ? makeRealHeight(m.grid, SP) : makeInfHeight(SP); const p = SP.terrain.palette; PAL = { sand: rgb(p.sand), grass: rgb(p.grass), forest: rgb(p.forest), rock: rgb(p.rock), snow: rgb(p.snow) }; }
   else if (!H) return;
   else if (m.type === 'chunk') chunk(m);
   else if (m.type === 'hmap') hm(m);

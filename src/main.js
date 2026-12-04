@@ -11,6 +11,7 @@ import GUI from 'three/addons/libs/lil-gui.module.min.js';
 import { initEffects } from './effects.js';
 import { initExtras } from './extras.js';
 import { createStream } from './stream.js';
+import { geocode, placeRecipe, placeName, fetchGrid } from './places.js';
 import { DEFAULT, PRESETS, deep, sanitize, localInterpret, randomPrompt } from './recipe.js';
 import { askAI } from './ai.js';
 
@@ -109,12 +110,15 @@ tmat.onBeforeCompile = sh => {
     float caus(vec2 p){ vec2 i=p; float c=1.; float inten=.005;
       for(int n=0;n<3;n++){ float t=uTime*.5*(1.-3.5/float(n+1)); i=p+vec2(cos(t-i.x)+sin(t+i.y),sin(t-i.y)+cos(t+i.x));
         c+=1./length(vec2(p.x/(sin(i.x+t)/inten),p.y/(cos(i.y+t)/inten))); }
-      c/=3.; c=1.17-pow(c,1.4); return pow(abs(c),8.); }`)
+      c/=3.; c=1.17-pow(c,1.4); return pow(abs(c),8.); }
+    float gh2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    float gn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh2(i),gh2(i+vec2(1.,0.)),f.x),mix(gh2(i+vec2(0.,1.)),gh2(i+vec2(1.,1.)),f.x),f.y); }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
     { float d=uWater-vWP.y;
       if(d>0.){ float c=caus(mod(vWP.xz*.35,6.2831853)-250.)+.6*caus(mod(vWP.xz*.6+3.,6.2831853)-250.);
         diffuseColor.rgb*=1.+c*uCaus*exp(-d*.1); diffuseColor.rgb*=mix(1.,.5,clamp(d*.07,0.,1.)); }
-      diffuseColor.rgb*=1.-uWet*.3; }`);
+      diffuseColor.rgb*=1.-uWet*.3;
+      { vec2 q=vWP.xz; float nn=gn(q*.35)*.5+gn(q*1.7)*.3+gn(q*7.)*.2; diffuseColor.rgb*=.82+.36*nn; } }`);
 };
 const terrain = new B.Mesh(new B.BufferGeometry(), tmat); terrain.receiveShadow = terrain.castShadow = true; scene.add(terrain);
 const skirt = new B.Mesh(new B.CircleGeometry(3000, 48).rotateX(-Math.PI / 2), new B.MeshStandardMaterial({ roughness: 1 })); skirt.receiveShadow = true; scene.add(skirt);
@@ -432,20 +436,20 @@ function applySpec(sp) {
 const extras = initExtras({ scene, camera, controls, renderer, gui, getHeight: () => ghFn, getSpec: () => SP, getStorm: () => stormK, getDay: () => dayK });
 
 /* ---------- infinite streaming world ---------- */
-let INF = false; globalThis.__SF_INF = false;
+let INF = false, GRID = null, realMode = false; globalThis.__SF_INF = false;
 const stream = createStream({ scene, camera, controls, material: tmat, hmap, waterU, getQuality: () => qName, isWalking: () => extras.walking });
 function setInfinite(on) {
   INF = on; globalThis.__SF_INF = on; $('inf').classList.toggle('on', on);
   if (on) {
     terrain.visible = false; skirt.visible = false; worldG.visible = false; tmat.map = null; tmat.needsUpdate = true;
     waterU.uHalf.value = 512; waterU.uBl.value = 0; waterU.uLevel.value = SP.water.level; tu.uWater.value = SP.water.level; water.position.y = SP.water.level; water.visible = SP.water.level > -19;
-    controls.maxDistance = 900; stream.enable(SP); ghFn = stream.height; extras.rebuild();
+    controls.maxDistance = 900; stream.enable(SP, GRID); ghFn = stream.height; extras.rebuild();
     status('Infinite world on. W A S D flies, Q and E change height, Shift is faster, F walks. Chunks stream in around you.');
   } else {
     stream.disable(); terrain.visible = true; skirt.visible = true; worldG.visible = true;
     waterU.uHalf.value = S2; waterU.uCen.value.set(0, 0); water.position.x = 0; water.position.z = 0; controls.maxDistance = 520;
     if (clouds) { clouds.position.x = 0; clouds.position.z = 0; extraClouds.forEach(c => { c.position.x = 0; c.position.z = 0; }); }
-    load(SP); status('Island mode.');
+    load(sanitize({ ...SP, place: null })); status('Island mode.');
   }
 }
 function infTick(dt) {
@@ -456,6 +460,8 @@ function infTick(dt) {
   if (clouds) { clouds.position.x = camera.position.x; clouds.position.z = camera.position.z; extraClouds.forEach(c => { c.position.x = camera.position.x; c.position.z = camera.position.z; }); }
 }
 $('inf').onclick = () => setInfinite(!INF);
+const DEFPH = $('prompt').placeholder;
+$('real').onclick = () => { realMode = !realMode; $('real').classList.toggle('on', realMode); $('prompt').placeholder = realMode ? 'Type a real place: Mount Fuji, Banff National Park, Cape Town...' : DEFPH; status(realMode ? 'Real places on. Type a place name and press Generate.' : 'Real places off.'); };
 
 /* ---------- UI wiring ---------- */
 const status = t => { $('status').textContent = t; };
@@ -467,8 +473,16 @@ let hist = []; try { hist = JSON.parse(localStorage.getItem('sf-hist') || '[]');
 function renderHist() { const h = $('hist'); h.textContent = '';
   hist.forEach(it => { const b = document.createElement('button'); b.textContent = it.prompt; b.title = it.prompt; b.onclick = () => { $('prompt').value = it.prompt; load(sanitize(it.spec)); status('Loaded from history.'); }; h.appendChild(b); }); }
 function saveHist(prompt, spec) { hist = [{ prompt, spec }, ...hist.filter(x => x.prompt !== prompt)].slice(0, 8); try { localStorage.setItem('sf-hist', JSON.stringify(hist)); } catch (e) {} renderHist(); }
-function load(sp) {
-  if (INF) { SP = sp; applySpec(sp); water.position.y = sp.water.level; water.visible = sp.water.level > -19; waterU.uLevel.value = sp.water.level; tu.uWater.value = sp.water.level; stream.setSpec(sp); extras.rebuild(); updateEnv(true); }
+async function loadPlace(sp) {
+  busy(true, 'Downloading real elevation for ' + sp.place.name + '...'); await tick();
+  try { const grid = await fetchGrid(sp.place, p => { $('busytxt').textContent = 'Downloading real elevation... ' + p + '%'; }); busy(true, 'Building the landscape...'); await tick(); busy(false); load(sp, grid); }
+  catch (e) { busy(false); status('Could not download elevation data (' + e.message + '). Check your connection and try again.'); }
+}
+function load(sp, grid) {
+  if (sp.place && !grid) return loadPlace(sp);
+  GRID = grid || null;
+  if (sp.place && !INF) { SP = sp; applySpec(sp); setInfinite(true); }
+  if (INF) { SP = sp; applySpec(sp); water.position.y = sp.water.level; water.visible = sp.water.level > -19; waterU.uLevel.value = sp.water.level; tu.uWater.value = sp.water.level; stream.setSpec(sp, GRID); extras.rebuild(); updateEnv(true); }
   else { buildWorld(sp); applySpec(sp); extras.rebuild(); updateEnv(true); frameShip(); }
   $('wname').textContent = sp.name; $('wtag').textContent = sp.tagline; const t = $('title'); t.classList.remove('in'); void t.offsetWidth; t.classList.add('in');
   try { history.replaceState(null, '', '#s=' + enc(sp)); } catch (e) {}
@@ -482,14 +496,15 @@ async function generate(prompt, refine) {
     if (key) { sp = sanitize(await askAI(ask, key, { provider, model, base })); src = 'the AI'; }
     else { sp = sanitize(localInterpret(prompt)); src = 'the OFFLINE engine - no API key saved, so it only understands keywords. Click Key at the top to turn on full AI'; }
   } catch (e) { sp = sanitize(localInterpret(prompt)); src = 'the offline engine (AI error: ' + e.message + ')'; }
+  if (realMode && !sp.place) { try { busy(true, 'Finding the place...'); const g = await geocode(placeName(prompt)); sp = sanitize(deep(sp, placeRecipe(g))); } catch (e) { status('Could not find "' + placeName(prompt) + '". Try a more specific name, like "Mount Fuji, Japan".'); busy(false); return; } }
   busy(true, 'Building terrain, forests and lighting...'); await tick();
-  load(sp); saveHist(prompt, sp); status('Built by ' + src + '. ' + sp.builds.length + ' structure(s), ' + (sp.style === 'blocky' ? 'blocky' : 'smooth') + ' style.'); busy(false);
+  await load(sp); saveHist(prompt, sp); status('Built by ' + src + '. ' + (sp.place ? 'Real terrain of ' + sp.place.name + '. W A S D flies, Shift is faster, F walks. ' : '') + sp.builds.length + ' structure(s), ' + (sp.style === 'blocky' ? 'blocky' : 'smooth') + ' style.'); busy(false);
 }
 $('gen').onclick = () => generate($('prompt').value);
 $('refine').onclick = () => generate($('prompt').value, true);
 $('prompt').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) generate($('prompt').value); });
 $('dice').onclick = () => { const p = randomPrompt(); $('prompt').value = p; generate(p); };
-Object.keys(PRESETS).forEach(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = async () => { busy(true, 'Building ' + k + '...'); await tick(); $('prompt').value = k; load(sanitize(deep(DEFAULT, PRESETS[k]))); busy(false); status('Preset loaded.'); }; $('presets').appendChild(b); });
+Object.keys(PRESETS).forEach(k => { const b = document.createElement('button'); b.textContent = k; b.onclick = async () => { busy(true, 'Building ' + k + '...'); await tick(); $('prompt').value = k; await load(sanitize(deep(DEFAULT, PRESETS[k]))); busy(false); status('Preset loaded.'); }; $('presets').appendChild(b); });
 $('shot').onclick = () => { composer.render(); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = (SP.name || 'world') + '.png'; a.click(); };
 $('cine').onclick = () => { controls.autoRotate = !controls.autoRotate; $('cine').classList.toggle('on', controls.autoRotate); document.body.classList.toggle('cinema', controls.autoRotate); };
 $('vary').onclick = async () => { busy(true, 'New variation...'); await tick(); load(sanitize({ ...SP, seed: 1 + Math.floor(Math.random() * 99998) })); busy(false); };

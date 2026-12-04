@@ -1,7 +1,7 @@
 /* Chunk streaming: near / middle / far rings around the viewer, built in a worker, unloaded behind you. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeInfHeight } from './terrain.js';
+import { makeInfHeight, makeRealHeight } from './terrain.js';
 
 const B = THREE, CS = 64;
 const QS = {
@@ -33,7 +33,7 @@ function makeTreeGeo(type, color) {
 export function createStream({ scene, camera, controls, material, hmap, waterU, getQuality, isWalking }) {
   const group = new B.Group(); group.visible = false; scene.add(group);
   const chunks = new Map(), results = [], queue = [], topoCache = {}, keys = {};
-  let worker = null, gen = 0, spec = null, hfn = null, on = false, treeGeo = null, treeMat = null;
+  let worker = null, gen = 0, spec = null, hfn = null, on = false, treeGeo = null, treeMat = null, curGrid = null;
   let inflight = 0, hCen = [1e9, 1e9], hPending = false, lastKey = '', tick = 0;
   const fw = new B.Vector3(), dir = new B.Vector3(), right = new B.Vector3(), mv = new B.Vector3();
   const m4 = new B.Matrix4(), qt = new B.Quaternion(), P = new B.Vector3(), Sc = new B.Vector3(), up = new B.Vector3(0, 1, 0), cc = new B.Color();
@@ -117,7 +117,7 @@ export function createStream({ scene, camera, controls, material, hmap, waterU, 
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), u = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
     if (!f && !r && !u) return;
     camera.getWorldDirection(dir); dir.y = 0; if (dir.lengthSq() < 1e-4) dir.set(0, 0, -1); dir.normalize(); right.set(-dir.z, 0, dir.x);
-    const sp = (keys.ShiftLeft || keys.ShiftRight ? 260 : 90) * dt;
+    const sp = (keys.ShiftLeft || keys.ShiftRight ? 260 : 90) * dt * (spec.place ? 3 : 1);
     mv.set(0, 0, 0).addScaledVector(dir, f * sp).addScaledVector(right, r * sp); mv.y = u * sp * 0.6;
     camera.position.add(mv); controls.target.add(mv);
     const g = Math.max(hfn(camera.position.x, camera.position.z), spec.water.level) + 4;
@@ -125,6 +125,7 @@ export function createStream({ scene, camera, controls, material, hmap, waterU, 
   }
 
   function spawn() {
+    if (curGrid) { const ch = hfn(0, 0), dist = Math.min(1900, Math.max(320, 320 + ch * 1.6)), ty = Math.max(ch * 0.8, 6); controls.target.set(0, ty, 0); camera.position.set(dist * 0.55, ty + dist * 0.38, dist * 0.85); return; }
     const w = spec.water.level; let sx = 0, sz = 0, found = false;
     for (let r = 0; r < 1400 && !found; r += 30) for (let a = 0; a < 14 && !found; a++) {
       const x = Math.cos(a * 0.449) * r, z = Math.sin(a * 0.449) * r, h = hfn(x, z);
@@ -133,15 +134,15 @@ export function createStream({ scene, camera, controls, material, hmap, waterU, 
     const gy = Math.max(hfn(sx, sz), w); controls.target.set(sx, gy + 8, sz); camera.position.set(sx + 110, gy + 55, sz + 140);
   }
 
-  function setSpec(sp) {
-    spec = sp; hfn = makeInfHeight(sp); gen++; clearAll(); inflight = 0; hCen = [1e9, 1e9]; hPending = false; lastKey = '';
+  function setSpec(sp, grid) {
+    spec = sp; curGrid = grid || null; hfn = curGrid ? makeRealHeight(curGrid, sp) : makeInfHeight(sp); gen++; clearAll(); inflight = 0; hCen = [1e9, 1e9]; hPending = false; lastKey = '';
     if (treeGeo) { treeGeo.dispose(); treeGeo = null; }
     treeGeo = sp.veg.type === 'none' || sp.veg.density <= 0 ? null : makeTreeGeo(sp.veg.type, sp.veg.color);
     if (!treeMat) treeMat = new B.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-    if (worker) worker.postMessage({ type: 'init', spec: sp });
+    if (worker) worker.postMessage({ type: 'init', spec: sp, grid: curGrid });
     spawn();
   }
-  function enable(sp) {
+  function enable(sp, grid) {
     if (!worker) {
       worker = new Worker(new URL('./chunkWorker.js', import.meta.url), { type: 'module' });
       worker.onmessage = e => {
@@ -150,14 +151,14 @@ export function createStream({ scene, camera, controls, material, hmap, waterU, 
         inflight = Math.max(0, inflight - 1); results.push(m);
       };
     }
-    on = true; group.visible = true; setSpec(sp);
+    on = true; group.visible = true; setSpec(sp, grid);
   }
   function disable() { on = false; group.visible = false; clearAll(); if (worker) { worker.terminate(); worker = null; } }
   function rebuildAll() { if (!on) return; gen++; clearAll(); inflight = 0; lastKey = ''; hCen = [1e9, 1e9]; hPending = false; }
 
   function update(dt) {
     if (!on || !worker || !hfn) return;
-    const q = QS[getQuality()] || QS.High, walking = isWalking();
+    const q0 = QS[getQuality()] || QS.High, walking = isWalking(), q = spec.place ? { ...q0, mid: q0.mid * 1.25, far: q0.far * 1.45 } : q0;
     fly(dt);
     const ox = walking ? camera.position.x : controls.target.x, oz = walking ? camera.position.z : controls.target.z;
     const ccx = Math.floor(ox / CS), ccz = Math.floor(oz / CS), key = ccx + ',' + ccz + ',' + getQuality();
