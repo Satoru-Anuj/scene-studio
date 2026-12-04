@@ -104,7 +104,7 @@ export class CityWorld {
     try {
       const [pois,index] = await Promise.all([
         fetch('./data/pois.json',{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('POI catalogue unavailable');return r.json();}),
-        fetch('./data/tiles/index.json',{cache:'force-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)
+        fetch('./data/tiles/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)
       ]);
       this.poi=pois.features||[];
       this.poi.forEach(p=>this.poiMap.set(p.id,p));
@@ -219,7 +219,7 @@ export class CityWorld {
     const task=(async()=>{
       try{
         const url='./data/tiles/'+tile.path.split('/').pop();
-        const response=await fetch(url);if(!response.ok)throw new Error('Tile '+tile.id+' returned '+response.status);
+        const response=await fetch(url,{cache:'force-cache'});if(!response.ok)throw new Error('Tile '+tile.id+' returned '+response.status);
         const data=await response.json();const built=await this.buildTile(tile,data);
         this.loaded.set(tile.id,built);return built;
       }catch(err){this.onStatus('Could not load '+tile.id+': '+err.message);return null;}
