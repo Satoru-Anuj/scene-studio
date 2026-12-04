@@ -1,0 +1,207 @@
+{
+  "schema": "mumbai3d-poi-v1",
+  "coordinate_system": "WGS84 longitude/latitude",
+  "accuracy_note": "Reference positions for navigation and visual bootstrapping. These are not cadastral or survey control points. The OSM import pipeline adds source OSM IDs and can refine each location.",
+  "features": [
+    {
+      "id": "gateway",
+      "name": "Gateway of India",
+      "category": "Monument",
+      "district": "Colaba",
+      "lon": 72.8347,
+      "lat": 18.922,
+      "confidence": "reference",
+      "description": "Monumental waterfront arch at Apollo Bunder, overlooking Mumbai Harbour."
+    },
+    {
+      "id": "taj",
+      "name": "Taj Mahal Palace",
+      "category": "Heritage hotel",
+      "district": "Colaba",
+      "lon": 72.8333,
+      "lat": 18.9217,
+      "confidence": "reference",
+      "description": "Historic waterfront hotel with its distinctive dome and layered facade."
+    },
+    {
+      "id": "cst",
+      "name": "Chhatrapati Shivaji Maharaj Terminus",
+      "category": "Railway heritage",
+      "district": "Fort",
+      "lon": 72.8355,
+      "lat": 18.9398,
+      "confidence": "reference",
+      "description": "Major railway terminus known for its Victorian Gothic architecture."
+    },
+    {
+      "id": "rajabai",
+      "name": "Rajabai Clock Tower",
+      "category": "Heritage tower",
+      "district": "Fort",
+      "lon": 72.8302,
+      "lat": 18.9297,
+      "confidence": "reference",
+      "description": "Gothic Revival clock tower beside the Oval Maidan precinct."
+    },
+    {
+      "id": "marine",
+      "name": "Marine Drive",
+      "category": "Coastal boulevard",
+      "district": "Churchgate / Girgaon",
+      "lon": 72.8232,
+      "lat": 18.9437,
+      "confidence": "reference",
+      "description": "Curved Back Bay waterfront promenade and boulevard."
+    },
+    {
+      "id": "girgaon",
+      "name": "Girgaon Chowpatty",
+      "category": "Beach",
+      "district": "Girgaon",
+      "lon": 72.8122,
+      "lat": 18.9545,
+      "confidence": "reference",
+      "description": "Urban beach at the northern end of the Marine Drive curve."
+    },
+    {
+      "id": "nariman",
+      "name": "Nariman Point",
+      "category": "Business district",
+      "district": "Nariman Point",
+      "lon": 72.823,
+      "lat": 18.925,
+      "confidence": "reference",
+      "description": "Southern end of the Back Bay business district."
+    },
+    {
+      "id": "hajiali",
+      "name": "Haji Ali Dargah",
+      "category": "Religious landmark",
+      "district": "Worli",
+      "lon": 72.8089,
+      "lat": 18.9828,
+      "confidence": "reference",
+      "description": "White domed shrine on an islet connected to shore by a causeway."
+    },
+    {
+      "id": "antilia",
+      "name": "Antilia",
+      "category": "High-rise residence",
+      "district": "Altamount Road",
+      "lon": 72.8097,
+      "lat": 18.9681,
+      "confidence": "reference",
+      "description": "Distinctive tiered high-rise in central Mumbai."
+    },
+    {
+      "id": "racecourse",
+      "name": "Mahalaxmi Racecourse",
+      "category": "Open space",
+      "district": "Mahalaxmi",
+      "lon": 72.8215,
+      "lat": 18.9792,
+      "confidence": "reference",
+      "description": "Large open racing ground with an oval track."
+    },
+    {
+      "id": "siddhi",
+      "name": "Siddhivinayak Temple",
+      "category": "Temple",
+      "district": "Prabhadevi",
+      "lon": 72.8306,
+      "lat": 19.0169,
+      "confidence": "reference",
+      "description": "Prominent temple complex in Prabhadevi."
+    },
+    {
+      "id": "sealnk",
+      "name": "Bandra–Worli Sea Link",
+      "category": "Bridge",
+      "district": "Worli / Bandra",
+      "lon": 72.8156,
+      "lat": 19.02,
+      "confidence": "reference",
+      "description": "Cable-stayed bridge crossing Mahim Bay."
+    },
+    {
+      "id": "bandrafort",
+      "name": "Bandra Fort",
+      "category": "Historic fort",
+      "district": "Bandra",
+      "lon": 72.8185,
+      "lat": 19.0436,
+      "confidence": "reference",
+      "description": "Coastal fortification on the Bandra promontory."
+    },
+    {
+      "id": "bandstand",
+      "name": "Bandra Bandstand",
+      "category": "Waterfront",
+      "district": "Bandra",
+      "lon": 72.8192,
+      "lat": 19.0475,
+      "confidence": "reference",
+      "description": "Sea-facing promenade along the Bandra coastline."
+    },
+    {
+      "id": "jio",
+      "name": "Jio World Centre",
+      "category": "Convention and culture",
+      "district": "BKC",
+      "lon": 72.8617,
+      "lat": 19.0617,
+      "confidence": "reference",
+      "description": "Contemporary convention and cultural campus in BKC."
+    },
+    {
+      "id": "bkc",
+      "name": "Bandra Kurla Complex",
+      "category": "Business district",
+      "district": "BKC",
+      "lon": 72.865,
+      "lat": 19.0647,
+      "confidence": "reference",
+      "description": "Planned commercial district in central Mumbai."
+    },
+    {
+      "id": "airport",
+      "name": "Mumbai Airport Terminal 2",
+      "category": "Airport",
+      "district": "Sahar",
+      "lon": 72.8747,
+      "lat": 19.097,
+      "confidence": "reference",
+      "description": "International terminal in the airport campus."
+    },
+    {
+      "id": "powai",
+      "name": "Powai Lake",
+      "category": "Lake",
+      "district": "Powai",
+      "lon": 72.9052,
+      "lat": 19.1268,
+      "confidence": "reference",
+      "description": "Large urban lake bordered by the Powai neighbourhood."
+    },
+    {
+      "id": "arey",
+      "name": "Aarey Forest",
+      "category": "Green area",
+      "district": "Goregaon",
+      "lon": 72.879,
+      "lat": 19.155,
+      "confidence": "reference",
+      "description": "Large green area in the northern suburban belt."
+    },
+    {
+      "id": "sgnp",
+      "name": "Sanjay Gandhi National Park",
+      "category": "National park",
+      "district": "Borivali",
+      "lon": 72.875,
+      "lat": 19.2288,
+      "confidence": "reference",
+      "description": "Large protected green area on the northern edge of the city."
+    }
+  ]
+}
