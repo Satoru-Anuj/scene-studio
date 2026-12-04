@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { project, unproject, buildingHeight, roadWidth } from './geo.js';
+import { createLandmarkModel } from './landmarks.js';
 
 const palette = {
   road: new THREE.MeshStandardMaterial({ color: 0x343b3d, roughness: 0.96 }),
@@ -169,6 +170,7 @@ export class CityWorld {
     const lineMat=new THREE.LineBasicMaterial({color:0x78deef,transparent:true,opacity:.4});
     for(const p of this.poi){
       const pos=project(p.lon,p.lat),group=new THREE.Group();group.position.set(pos.x,0,pos.z);group.userData.poi=p;
+      const landmarkModel=createLandmarkModel(p.id);if(landmarkModel){landmarkModel.position.set(pos.x,0,pos.z);group.add(landmarkModel);group.userData.modelled=true;}
       const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,.08,20),new THREE.MeshStandardMaterial({color:0x234455,transparent:true,opacity:.72}));
       pedestal.position.y=.06;group.add(pedestal);
       const sphere=new THREE.Mesh(new THREE.SphereGeometry(.42,18,12),markerMat.clone());sphere.position.y=.55;sphere.userData.poi=p;group.add(sphere);
