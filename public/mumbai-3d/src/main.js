@@ -102,7 +102,7 @@ function makeTaxiMode(){
  if(!fromPoi||!targetPoi){toast('Choose both an origin and a destination');return;}
  const from=project(fromPoi.lon,fromPoi.lat),to=project(targetPoi.lon,targetPoi.lat);
  if(fromPoi.id===targetPoi.id){toast('Choose two different locations');return;}
- Promise.all([world.loadAround(from.x,from.z,2),world.loadAround(to.x,to.z,2),world.loadCorridor(from.x,from.z,to.x,to.z)]).then(()=>{
+ Promise.all([world.loadAround(from.x,from.z,2,{blocking:true}),world.loadAround(to.x,to.z,2,{blocking:true}),world.loadCorridor(from.x,from.z,to.x,to.z)]).then(()=>{
   routeNavigator.ready=false;routeNavigator.build();
   const path=routeNavigator.route(from,to);
   if(!path){toast('No connected route in the currently imported road tiles.');return;}
@@ -160,15 +160,30 @@ function updateMiniMap(){
  ctx.fillStyle='#fff';ctx.shadowBlur=9;ctx.shadowColor='#76e5ff';ctx.beginPath();ctx.arc(x,y,4.2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
 }
 async function boot(){
- $('loading').classList.remove('hidden');await world.init();renderPOIs();
- for(const p of world.poi){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;$('destination').appendChild(o);const a=document.createElement('option');a.value=p.id;a.textContent=p.name;$('origin').appendChild(a);}
+ $('loading').classList.remove('hidden');
+ await world.init();
+ renderPOIs();
+ for(const p of world.poi){
+  const o=document.createElement('option');o.value=p.id;o.textContent=p.name;$('destination').appendChild(o);
+  const a=document.createElement('option');a.value=p.id;a.textContent=p.name;$('origin').appendChild(a);
+ }
  $('origin').value='marine';$('destination').value='gateway';
- await world.loadAround(poiSpawn.x,poiSpawn.z,2);
- $('loading').classList.add('hidden');
- $('dataBadge').textContent=world.dataState==='osm-imported'?'LOCAL GIS DATA':world.dataState==='live-south-mumbai'?'LIVE OSM PREVIEW':'REFERENCE CATALOGUE';
+ $('dataBadge').textContent=world.dataState==='osm-imported'?'LOCAL GIS · STREAMING':'CITY GUIDE · STREAMING GIS';
  updateMiniMap();
+ // Reveal the first usable scene immediately. OSM and detailed landmarks continue
+ // building behind the interface, instead of holding the visitor at a loading screen.
+ await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+ $('loading').classList.add('hidden');
+ if(world.tileIndex){
+  world.loadAround(poiSpawn.x,poiSpawn.z,1).catch(err=>toast('Map streaming issue: '+err.message));
+ }else{
+  world.startBackgroundPreview();
+ }
 }
-boot();
+boot().catch(err=>{
+ $('loading').classList.add('hidden');
+ toast('City startup issue: '+err.message);
+});
 
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);frame++;
@@ -184,7 +199,8 @@ function animate(){
  }
  if(rain){const a=rain.geometry.attributes.position;for(let i=0;i<a.count;i++){a.array[i*3+1]-=dt*450;if(a.array[i*3+1]<0)a.array[i*3+1]=900;}a.needsUpdate=true;rain.position.set(camera.position.x,0,camera.position.z);}
  orbit.update();
- if(frame%35===0){updateMiniMap();const anchor=mode==='city'?orbit.target:mode==='walk'?camera.position:mode==='drive'&&taxi?taxi.group.position:mode==='transit'&&train?train.group.position:null;if(anchor)world.loadAround(anchor.x,anchor.z,1);}
+ if(frame%35===0)updateMiniMap();
+ if(frame%120===0){const anchor=mode==='city'?orbit.target:mode==='walk'?camera.position:mode==='drive'&&taxi?taxi.group.position:mode==='transit'&&train?train.group.position:null;if(anchor)world.loadAround(anchor.x,anchor.z,1);if(world.dataState==='live-south-mumbai')$('dataBadge').textContent='LIVE OSM PREVIEW';}
  renderer.render(scene,camera);
 }
 animate();
