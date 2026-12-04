@@ -48,6 +48,15 @@ function worldLine(points, width, y) {
   g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
   g.setIndex(indices);g.computeVertexNormals();return g;
 }
+function coastlineWaterGeometry(points) {
+  if(points.length<2)return null;
+  const avgX=points.reduce((a,p)=>a+p.x,0)/points.length;
+  const farX=avgX<2500?-42000:42000;
+  const ring=[...points,{x:farX,z:points[points.length-1].z},{x:farX,z:points[0].z}];
+  const shape=new THREE.Shape();shape.moveTo(ring[0].x,-ring[0].z);
+  for(let i=1;i<ring.length;i++)shape.lineTo(ring[i].x,-ring[i].z);
+  shape.closePath();const g=new THREE.ShapeGeometry(shape,1);g.rotateX(-Math.PI/2);return g;
+}
 function materialForBuilding(tags){
   const type=tags.building || 'yes';
   if(['office','commercial','retail','hotel'].includes(type)) return palette.building[3];
@@ -117,6 +126,7 @@ export class CityWorld {
       'way["railway"]('+bbox.join(',')+');'+
       'way["waterway"]('+bbox.join(',')+');'+
       'way["natural"="water"]('+bbox.join(',')+');'+
+      'way["natural"="coastline"]('+bbox.join(',')+');'+
       'way["leisure"~"park|garden"]('+bbox.join(',')+');'+
       'way["landuse"~"grass|forest|recreation_ground"]('+bbox.join(',')+');'+
       'node["amenity"]('+bbox.join(',')+');'+
@@ -125,7 +135,7 @@ export class CityWorld {
     let last=null;
     for(const endpoint of endpoints){
       try{
-        const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(90000)});
+        const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(45000)});
         if(!response.ok)throw new Error('Overpass HTTP '+response.status);
         const payload=await response.json();
         const features=[];
@@ -142,7 +152,8 @@ export class CityWorld {
           features.push({type:'Feature',id:'way/'+el.id,properties:{...tags,_osm_type:'way',_osm_id:el.id,_category:category,_source:'OpenStreetMap',_confidence:'source-tagged'},geometry});
         }
         if(!features.length)throw new Error('The preview query returned no mappable features');
-        const group=this.buildTile({id:'live-south-mumbai'}, {type:'FeatureCollection',features});
+        this.liveFeatureCollection={type:'FeatureCollection',features};
+        const group=this.buildTile({id:'live-south-mumbai'}, this.liveFeatureCollection);
         this.loaded.set('live-south-mumbai',group);
         this.dataState='live-south-mumbai';
         this.onStatus('Live OSM preview · '+features.length.toLocaleString()+' South Mumbai features · © OpenStreetMap');
@@ -211,7 +222,7 @@ export class CityWorld {
         }
       }else if(cat==='road'&&this.layers.roads&&f.geometry?.type==='LineString'){
         const pts=coordsToLocal(f.geometry.coordinates);const width=roadWidth(p);
-        const geo=worldLine(pts,width,p.highway==='footway'||p.highway==='path'?.115:.105);if(geo)(['motorway','trunk','primary'].includes(p.highway)?roadGeos.main:roadGeos.minor).push(geo);
+        const geo=worldLine(pts,width,(p.highway==='footway'||p.highway==='path')?.115:.105);if(geo)(['motorway','trunk','primary'].includes(p.highway)?roadGeos.main:roadGeos.minor).push(geo);
         if(pts.length>1)this.roadEdges.push({points:pts,properties:p});
       }else if(cat==='rail'&&this.layers.rail&&f.geometry?.type==='LineString'){
         const pts=coordsToLocal(f.geometry.coordinates);const geo=worldLine(pts,4,.16);if(geo)roadGeos.rail.push(geo);if(pts.length>1)this.roadEdges.push({points:pts,properties:{...p,highway:'railway'}});
@@ -223,7 +234,9 @@ export class CityWorld {
           landGeos[cat].push(geom);
         }
         if(f.geometry?.type==='LineString'){
-          const pts=coordsToLocal(f.geometry.coordinates),geo=worldLine(pts,cat==='water'?9:2,.04);if(geo)roadGeos[cat].push(geo);
+          const pts=coordsToLocal(f.geometry.coordinates);
+          if(cat==='water'&&p.natural==='coastline') { const coast=coastlineWaterGeometry(pts);if(coast)landGeos.water.push(coast); }
+          else { const geo=worldLine(pts,cat==='water'?9:2,.04);if(geo)roadGeos[cat].push(geo); }
         }
       }
     }
@@ -242,6 +255,7 @@ export class CityWorld {
     this.layers={...this.layers,...layers};
     for(const [id,group] of this.loaded){group.visible=true;this.root.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
     this.loaded.clear();this.buildingColliders=[];this.roadEdges=[];
+    if(this.liveFeatureCollection){const group=this.buildTile({id:'live-south-mumbai'},this.liveFeatureCollection);this.loaded.set('live-south-mumbai',group);}
   }
   pick(raycaster){
     const hits=raycaster.intersectObjects(this.pickables,true);
