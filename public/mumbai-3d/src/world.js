@@ -208,6 +208,22 @@ export class CityWorld {
     this.onStatus('Geographic tiles loaded · '+this.loaded.size+' / '+tiles.length);
   }
   worldToLonLat(x,z){ return unproject(x,z); }
+  async loadCorridor(ax,az,bx,bz){
+    if(!this.tileIndex)return;
+    const a=this.worldToLonLat(ax,az),b=this.worldToLonLat(bx,bz);
+    const pad=(this.tileIndex.tile_degrees||0.08)*0.75;
+    const west=Math.min(a.lon,b.lon)-pad,east=Math.max(a.lon,b.lon)+pad;
+    const south=Math.min(a.lat,b.lat)-pad,north=Math.max(a.lat,b.lat)+pad;
+    const candidates=this.tileIndex.tiles.filter(t=>{
+      const q=t.bounds;return q[2]>=west&&q[0]<=east&&q[3]>=south&&q[1]<=north;
+    }).sort((u,v)=>{
+      const mid=(a.lon+b.lon)/2,lat=(a.lat+b.lat)/2,cos=Math.cos(lat*Math.PI/180);
+      const score=t=>{const x=((t.bounds[0]+t.bounds[2])/2-mid)*cos,y=(t.bounds[1]+t.bounds[3])/2-lat;return x*x+y*y;};
+      return score(u)-score(v);
+    }).slice(0,48);
+    await Promise.all(candidates.map(t=>this.loadIndexTile(t)));
+    this.onStatus('Journey corridor loaded · '+this.loaded.size+' geographic tiles');
+  }
   buildTile(tile,data){
     const group=new THREE.Group();group.name='OSM tile '+tile.id;group.userData.tileId=tile.id;
     const buildingGeos=new Map(),roadGeos={main:[],minor:[],water:[],rail:[]},landGeos={water:[],green:[]},pickRecords=[];
