@@ -19,6 +19,7 @@ const palette = {
 };
 
 const BUILDING_TAGS = new Set(['apartments','residential','house','commercial','retail','office','hotel','industrial','school','university','hospital','church','temple','mosque','garage','shed','warehouse','yes']);
+const yieldToMain = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
 function coordsToLocal(ring) { return ring.map(c => project(c[0], c[1])); }
 function polygonShape(ring) {
   const pts = coordsToLocal(ring);
@@ -47,7 +48,7 @@ function worldLine(points, width, y) {
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
-  g.setIndex(indices);g.computeVertexNormals();return g;
+  g.setIndex(indices);return g;
 }
 function coastlineWaterGeometry(points) {
   if(points.length<2)return null;
@@ -96,26 +97,37 @@ export class CityWorld {
     this.tileIndex=null;this.loaded=new Map();this.loading=new Map();this.pickables=[];this.buildingColliders=[];this.roadEdges=[];this.poi=[];
     this.layers={buildings:true,roads:true,rail:true,water:true,green:true,landmarks:true};
     this.dataState='checking';this.attribution='© OpenStreetMap contributors — https://www.openstreetmap.org/copyright';
-    this.poiMap=new Map();
+    this.poiMap=new Map();this.tileQueue=[];this.queuedTiles=new Set();this.tileWorkers=0;this.tileCenter=null;this.previewStarted=false;
   }
   async init() {
     this.onStatus('Loading Mumbai location catalogue…');
-    try{
+    try {
       const [pois,index] = await Promise.all([
-        fetch('./data/pois.json').then(r=>{if(!r.ok)throw Error('POI catalogue unavailable');return r.json();}),
-        fetch('./data/tiles/index.json').then(r=>r.ok?r.json():null).catch(()=>null)
+        fetch('./data/pois.json',{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error('POI catalogue unavailable');return r.json();}),
+        fetch('./data/tiles/index.json',{cache:'force-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)
       ]);
-      this.poi=pois.features||[];this.poi.forEach(p=>this.poiMap.set(p.id,p));this.addPOIMarkers();
+      this.poi=pois.features||[];
+      this.poi.forEach(p=>this.poiMap.set(p.id,p));
+      this.addPOIMarkers();
       if(index&&Array.isArray(index.tiles)&&index.tiles.length){
         this.tileIndex=index;this.dataState='osm-imported';this.attribution=index.attribution||this.attribution;
-        this.onStatus('OpenStreetMap tiles ready · '+(index.feature_count||0).toLocaleString()+' features');
+        this.onStatus('City GIS ready · streaming nearby tiles');
       }else{
-        this.dataState='live-preview-loading';
-        this.onStatus('No local city tiles found · requesting live South Mumbai OSM preview…');
-        await this.loadLiveSouthMumbai();
+        this.dataState='reference-only';
+        this.onStatus('City guide ready · detailed OSM preview will load in the background');
       }
-    }catch(err){this.dataState='reference-only';this.onStatus('Reference-only scene · '+err.message);}
+    }catch(err){
+      this.dataState='reference-only';
+      this.onStatus('Reference city ready · '+err.message);
+    }
     return this;
+  }
+  startBackgroundPreview(delay=1800) {
+    if(this.previewStarted||this.tileIndex||this.liveFeatureCollection)return;
+    this.previewStarted=true;
+    const start=()=>{if(!this.tileIndex&&!this.liveFeatureCollection&&navigator.onLine)this.loadLiveSouthMumbai();};
+    if('requestIdleCallback' in window) requestIdleCallback(start,{timeout:Math.max(2500,delay)});
+    else setTimeout(start,delay);
   }
   async loadLiveSouthMumbai(){
     // Small, one-time public Overpass query for the South Mumbai vertical slice.
@@ -165,22 +177,42 @@ export class CityWorld {
     this.onStatus('OSM preview unavailable · run the local data pipeline for full coverage ('+(last?.message||'network unavailable')+')');
     return false;
   }
-  addPOIMarkers(){
+  async addPOIMarkers() {
     const markerMat=new THREE.MeshStandardMaterial({color:0x78e5fb,emissive:0x174c62,emissiveIntensity:1.5,roughness:.35});
+    const pedestalMat=new THREE.MeshStandardMaterial({color:0x234455,transparent:true,opacity:.72});
     const lineMat=new THREE.LineBasicMaterial({color:0x78deef,transparent:true,opacity:.4});
-    for(const p of this.poi){
-      const pos=project(p.lon,p.lat),group=new THREE.Group();group.position.set(pos.x,0,pos.z);group.userData.poi=p;
-      const landmarkModel=createLandmarkModel(p.id);if(landmarkModel){landmarkModel.position.set(0,0,0);group.add(landmarkModel);group.userData.modelled=true;}
-      const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,.08,20),new THREE.MeshStandardMaterial({color:0x234455,transparent:true,opacity:.72}));
-      pedestal.position.y=.06;group.add(pedestal);
-      const sphere=new THREE.Mesh(new THREE.SphereGeometry(.42,18,12),markerMat.clone());sphere.position.y=.55;sphere.userData.poi=p;group.add(sphere);
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(.77,.025,6,36),lineMat);ring.rotation.x=Math.PI/2;ring.position.y=.12;group.add(ring);
-      const label=document.createElement('canvas');label.width=512;label.height=104;const ctx=label.getContext('2d');
-      ctx.fillStyle='rgba(5,18,30,.86)';ctx.strokeStyle='rgba(113,221,244,.6)';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(3,3,506,98,18);ctx.fill();ctx.stroke();
+    const pedestalGeo=new THREE.CylinderGeometry(1.1,1.1,.08,12);
+    const sphereGeo=new THREE.SphereGeometry(.42,12,8);
+    const ringGeo=new THREE.TorusGeometry(.77,.025,5,24);
+    const groups=[];
+    for(let i=0;i<this.poi.length;i++){
+      const p=this.poi[i],pos=project(p.lon,p.lat),group=new THREE.Group();
+      group.position.set(pos.x,0,pos.z);group.userData.poi=p;
+      const pedestal=new THREE.Mesh(pedestalGeo,pedestalMat);pedestal.position.y=.06;group.add(pedestal);
+      const sphere=new THREE.Mesh(sphereGeo,markerMat);sphere.position.y=.55;sphere.userData.poi=p;group.add(sphere);
+      const ring=new THREE.Mesh(ringGeo,lineMat);ring.rotation.x=Math.PI/2;ring.position.y=.12;group.add(ring);
+      this.landmarks.add(group);this.pickables.push(sphere);p.world=pos;groups.push(group);
+      if(i%6===5) await yieldToMain();
+    }
+    // Detailed landmark meshes are heavier than locator markers; add them after
+    // the city guide is already interactive.
+    for(let i=0;i<this.poi.length;i++){
+      const model=createLandmarkModel(this.poi[i].id);
+      if(model){groups[i].add(model);groups[i].userData.modelled=true;}
+      if(i%2===1) await yieldToMain();
+    }
+    // Labels are expensive CanvasTextures, so create them in small frame-sized batches.
+    for(let i=0;i<this.poi.length;i++){
+      const p=this.poi[i],group=groups[i],label=document.createElement('canvas');
+      label.width=512;label.height=104;
+      const ctx=label.getContext('2d');
+      ctx.fillStyle='rgba(5,18,30,.86)';ctx.strokeStyle='rgba(113,221,244,.6)';ctx.lineWidth=3;
+      ctx.beginPath();ctx.roundRect(3,3,506,98,18);ctx.fill();ctx.stroke();
       ctx.font='600 29px Manrope,Arial';ctx.fillStyle='#dcf7ff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.name,256,52,470);
       const tex=new THREE.CanvasTexture(label);tex.colorSpace=THREE.SRGBColorSpace;
-      const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.scale.set(4.8,.98,1);sprite.position.y=2.1;group.add(sprite);
-      this.landmarks.add(group);this.pickables.push(sphere);p.world=pos;
+      const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+      sprite.scale.set(4.8,.98,1);sprite.position.y=2.1;group.add(sprite);
+      if(i%4===3) await yieldToMain();
     }
   }
   async loadIndexTile(tile){
@@ -189,23 +221,58 @@ export class CityWorld {
       try{
         const url='./data/tiles/'+tile.path.split('/').pop();
         const response=await fetch(url);if(!response.ok)throw new Error('Tile '+tile.id+' returned '+response.status);
-        const data=await response.json();const built=this.buildTile(tile,data);
+        const data=await response.json();const built=await this.buildTile(tile,data);
         this.loaded.set(tile.id,built);return built;
       }catch(err){this.onStatus('Could not load '+tile.id+': '+err.message);return null;}
       finally{this.loading.delete(tile.id);}
     })();
     this.loading.set(tile.id,task);return task;
   }
-  async loadAround(x,z,range=1){
+  async loadAround(x,z,range=1,options={}) {
     if(!this.tileIndex)return;
     const hereLonLat=this.worldToLonLat(x,z),tiles=this.tileIndex.tiles;
+    this.tileCenter=hereLonLat;
     const ranked=tiles.map(t=>{
       const b=t.bounds,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,dx=(cx-hereLonLat.lon)*Math.cos(hereLonLat.lat*Math.PI/180),dy=cy-hereLonLat.lat;
       return {tile:t,d:Math.hypot(dx,dy)};
     }).sort((a,b)=>a.d-b.d);
     const selected=ranked.slice(0,Math.max(4,Math.min(16,range*4+3)));
-    await Promise.all(selected.map(v=>this.loadIndexTile(v.tile)));
-    this.onStatus('Geographic tiles loaded · '+this.loaded.size+' / '+tiles.length);
+    if(!selected.length)return;
+    // Load the closest tile first, then stream neighbours with bounded concurrency.
+    await this.loadIndexTile(selected[0].tile);
+    const remaining=selected.slice(1).map(v=>v.tile);
+    if(options.blocking){
+      await Promise.all(remaining.map(t=>this.loadIndexTile(t)));
+      this.onStatus('Geographic tiles loaded · '+this.loaded.size+' / '+tiles.length);
+    }else{
+      this.queueTileLoads(remaining);
+    }
+  }
+  queueTileLoads(tiles) {
+    for(const tile of tiles){
+      if(!this.loaded.has(tile.id)&&!this.loading.has(tile.id)&&!this.queuedTiles.has(tile.id)){
+        this.queuedTiles.add(tile.id);this.tileQueue.push(tile);
+      }
+    }
+    this.pumpTileQueue();
+  }
+  pumpTileQueue() {
+    while(this.tileWorkers<2&&this.tileQueue.length){
+      if(this.tileCenter){
+        this.tileQueue.sort((a,b)=>{
+          const score=t=>{const q=t.bounds,cx=(q[0]+q[2])/2,cy=(q[1]+q[3])/2;
+            return Math.hypot((cx-this.tileCenter.lon)*Math.cos(this.tileCenter.lat*Math.PI/180),cy-this.tileCenter.lat);};
+          return score(a)-score(b);
+        });
+      }
+      const tile=this.tileQueue.shift();this.queuedTiles.delete(tile.id);
+      if(this.loaded.has(tile.id)||this.loading.has(tile.id))continue;
+      this.tileWorkers++;
+      this.loadIndexTile(tile).finally(()=>{
+        this.tileWorkers--;this.onStatus('Geographic tiles loaded · '+this.loaded.size+' / '+this.tileIndex.tiles.length);
+        this.pumpTileQueue();
+      });
+    }
   }
   worldToLonLat(x,z){ return unproject(x,z); }
   async loadCorridor(ax,az,bx,bz){
@@ -224,10 +291,11 @@ export class CityWorld {
     await Promise.all(candidates.map(t=>this.loadIndexTile(t)));
     this.onStatus('Journey corridor loaded · '+this.loaded.size+' geographic tiles');
   }
-  buildTile(tile,data){
+  async buildTile(tile,data){
     const group=new THREE.Group();group.name='OSM tile '+tile.id;group.userData.tileId=tile.id;
     const buildingGeos=new Map(),roadGeos={main:[],minor:[],water:[],rail:[]},landGeos={water:[],green:[]},pickRecords=[];
     const features=data.features||[];
+    let processed=0;
     for(const f of features){
       const p=f.properties||{},cat=p._category||'';
       if(cat==='building'&&this.layers.buildings&&f.geometry){
@@ -257,6 +325,7 @@ export class CityWorld {
           else { const geo=worldLine(pts,cat==='water'?9:2,.04);if(geo)roadGeos[cat].push(geo); }
         }
       }
+      if(++processed%140===0) await yieldToMain();
     }
     for(const [mat,geos] of buildingGeos){
       if(!geos.length)continue;const merged=mergeGeometries(geos,false);const mesh=new THREE.Mesh(merged,mat);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.buildingTile=tile.id;group.add(mesh);
@@ -274,7 +343,7 @@ export class CityWorld {
     this.landmarks.visible=!!this.layers.landmarks;
     for(const [id,group] of this.loaded){group.visible=true;this.root.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
     this.loaded.clear();this.buildingColliders=[];this.roadEdges=[];
-    if(this.liveFeatureCollection){const group=this.buildTile({id:'live-south-mumbai'},this.liveFeatureCollection);this.loaded.set('live-south-mumbai',group);}
+    if(this.liveFeatureCollection){this.buildTile({id:'live-south-mumbai'},this.liveFeatureCollection).then(group=>{this.loaded.set('live-south-mumbai',group);});}
   }
   pick(raycaster){
     const hits=raycaster.intersectObjects(this.landmarks.children,true);
