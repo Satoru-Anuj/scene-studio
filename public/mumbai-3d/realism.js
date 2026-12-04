@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 // Mumbai 3D — realism pass: textured urban blocks, coastal detailing and moving city life.
 const rng=(s=>()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;})(7132026);
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
