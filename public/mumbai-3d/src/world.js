@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { project, buildingHeight, roadWidth } from './geo.js';
+import { project, unproject, buildingHeight, roadWidth } from './geo.js';
 
 const palette = {
   road: new THREE.MeshStandardMaterial({ color: 0x343b3d, roughness: 0.96 }),
@@ -100,11 +100,58 @@ export class CityWorld {
         this.tileIndex=index;this.dataState='osm-imported';this.attribution=index.attribution||this.attribution;
         this.onStatus('OpenStreetMap tiles ready · '+(index.feature_count||0).toLocaleString()+' features');
       }else{
-        this.dataState='reference-only';
-        this.onStatus('Reference locations loaded · local OSM tiles not imported yet');
+        this.dataState='live-preview-loading';
+        this.onStatus('No local city tiles found · requesting live South Mumbai OSM preview…');
+        await this.loadLiveSouthMumbai();
       }
     }catch(err){this.dataState='reference-only';this.onStatus('Reference-only scene · '+err.message);}
     return this;
+  }
+  async loadLiveSouthMumbai(){
+    // Small, one-time public Overpass query for the South Mumbai vertical slice.
+    // Production-wide coverage is supplied by the cached local import pipeline.
+    const bbox=[18.915,72.810,18.960,72.850];
+    const q='[out:json][timeout:90];('+
+      'way["building"]('+bbox.join(',')+');'+
+      'way["highway"]('+bbox.join(',')+');'+
+      'way["railway"]('+bbox.join(',')+');'+
+      'way["waterway"]('+bbox.join(',')+');'+
+      'way["natural"="water"]('+bbox.join(',')+');'+
+      'way["leisure"~"park|garden"]('+bbox.join(',')+');'+
+      'way["landuse"~"grass|forest|recreation_ground"]('+bbox.join(',')+');'+
+      'node["amenity"]('+bbox.join(',')+');'+
+      ');out body geom;';
+    const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+    let last=null;
+    for(const endpoint of endpoints){
+      try{
+        const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(90000)});
+        if(!response.ok)throw new Error('Overpass HTTP '+response.status);
+        const payload=await response.json();
+        const features=[];
+        for(const el of payload.elements||[]){
+          const tags=el.tags||{};let category=null;
+          if(tags.building)category='building';else if(tags.highway)category='road';else if(tags.railway)category='rail';
+          else if(tags.waterway||tags.natural==='water')category='water';
+          else if(['park','garden'].includes(tags.leisure)||['grass','forest','recreation_ground'].includes(tags.landuse))category='green';
+          else continue;
+          if(el.type!=='way'||!el.geometry||el.geometry.length<2)continue;
+          const coords=el.geometry.map(p=>[p.lon,p.lat]);
+          const closed=coords.length>3&&coords[0][0]===coords[coords.length-1][0]&&coords[0][1]===coords[coords.length-1][1];
+          const geometry=(closed&&['building','green','water'].includes(category))?{type:'Polygon',coordinates:[coords]}:{type:'LineString',coordinates:coords};
+          features.push({type:'Feature',id:'way/'+el.id,properties:{...tags,_osm_type:'way',_osm_id:el.id,_category:category,_source:'OpenStreetMap',_confidence:'source-tagged'},geometry});
+        }
+        if(!features.length)throw new Error('The preview query returned no mappable features');
+        const group=this.buildTile({id:'live-south-mumbai'}, {type:'FeatureCollection',features});
+        this.loaded.set('live-south-mumbai',group);
+        this.dataState='live-south-mumbai';
+        this.onStatus('Live OSM preview · '+features.length.toLocaleString()+' South Mumbai features · © OpenStreetMap');
+        return true;
+      }catch(err){last=err;}
+    }
+    this.dataState='reference-only';
+    this.onStatus('OSM preview unavailable · run the local data pipeline for full coverage ('+(last?.message||'network unavailable')+')');
+    return false;
   }
   addPOIMarkers(){
     const markerMat=new THREE.MeshStandardMaterial({color:0x78e5fb,emissive:0x174c62,emissiveIntensity:1.5,roughness:.35});
@@ -147,12 +194,7 @@ export class CityWorld {
     await Promise.all(selected.map(v=>this.loadIndexTile(v.tile)));
     this.onStatus('Geographic tiles loaded · '+this.loaded.size+' / '+tiles.length);
   }
-  worldToLonLat(x,z){
-    const origin={lon:72.8777,lat:19.0750};
-    // Use the same local UTM projection inverse as the shared geographic module.
-    const p=window.MumbaiGeo?.unproject?.(x,z);
-    return p||origin;
-  }
+  worldToLonLat(x,z){ return unproject(x,z); }
   buildTile(tile,data){
     const group=new THREE.Group();group.name='OSM tile '+tile.id;group.userData.tileId=tile.id;
     const buildingGeos=new Map(),roadGeos={main:[],minor:[],water:[],rail:[]},landGeos={water:[],green:[]},pickRecords=[];
@@ -198,7 +240,7 @@ export class CityWorld {
   }
   setLayers(layers){
     this.layers={...this.layers,...layers};
-    for(const [id,group] of this.loaded){group.visible=true;this.root.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});}
+    for(const [id,group] of this.loaded){group.visible=true;this.root.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
     this.loaded.clear();this.buildingColliders=[];this.roadEdges=[];
   }
   pick(raycaster){
