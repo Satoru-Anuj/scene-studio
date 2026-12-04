@@ -261,8 +261,8 @@ export class CityWorld {
     if(this.liveFeatureCollection){const group=this.buildTile({id:'live-south-mumbai'},this.liveFeatureCollection);this.loaded.set('live-south-mumbai',group);}
   }
   pick(raycaster){
-    const hits=raycaster.intersectObjects(this.pickables,true);
-    if(hits.length){const p=hits[0].object.userData.poi;if(p){this.onFeature(p);return p;}}
+    const hits=raycaster.intersectObjects(this.landmarks.children,true);
+    for(const hit of hits){let node=hit.object;while(node&&!(node.userData&&node.userData.poi))node=node.parent;if(node&&node.userData.poi){const p=node.userData.poi;this.onFeature(p);return p;}}
     return null;
   }
   nearestBuilding(x,z){
