@@ -99,7 +99,7 @@ def relation_geometry(members):
     if not outers: return None
     if len(outers) == 1:
         return {"type": "Polygon", "coordinates": [outers[0]] + inners}
-    return {"type": "MultiPolygon", "coordinates": [[[ring]] for ring in outers]}
+    return {"type": "MultiPolygon", "coordinates": [[ring] for ring in outers]}
 
 def to_feature(el):
     kind, tags = el.get("type", ""), el.get("tags") or {}
