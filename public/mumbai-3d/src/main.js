@@ -67,7 +67,7 @@ function renderPOIs(query=''){
 function setModeUI(){
  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
  $('viewName').textContent=mode==='city'?'CITY EXPLORER':mode==='walk'?'STREET EXPLORER':mode==='drive'?'TAXI JOURNEY':'TRANSIT EXPERIENCE';
- $('walkHint').classList.toggle('hidden',mode!=='walk');$('driveHud').classList.toggle('visible',mode==='drive');
+ $('walkHint').classList.toggle('hidden',mode!=='walk');$('driveHud').classList.toggle('visible',mode==='drive');$('routePanel').classList.toggle('hidden',mode!=='drive');
 }
 function enterWalk(){
  if(!walker)return;const p=selected?.lon?project(selected.lon,selected.lat):poiSpawn;
@@ -95,14 +95,17 @@ function setWeather(next){
 }
 function makeTaxiMode(){
  if(!routeNavigator)routeNavigator=new RoadNavigator(world);if(!taxi)taxi=new TaxiRide(scene);
- const from=selected?.lon?project(selected.lon,selected.lat):poiSpawn;
+ const fromPoi=world.poi.find(p=>p.id===$('origin').value)||world.poi.find(p=>p.id==='marine');
  const targetPoi=world.poi.find(p=>p.id===$('destination').value)||world.poi.find(p=>p.id==='gateway');
- if(!targetPoi){toast('Choose a destination from the Places list first');return;}
- const to=project(targetPoi.lon,targetPoi.lat);world.loadAround(to.x,to.z,2).then(()=>{
+ if(!fromPoi||!targetPoi){toast('Choose both an origin and a destination');return;}
+ const from=project(fromPoi.lon,fromPoi.lat),to=project(targetPoi.lon,targetPoi.lat);
+ if(fromPoi.id===targetPoi.id){toast('Choose two different locations');return;}
+ Promise.all([world.loadAround(from.x,from.z,2),world.loadAround(to.x,to.z,2)]).then(()=>{
+  routeNavigator.ready=false;routeNavigator.build();
   const path=routeNavigator.route(from,to);
-  if(!path){toast('No connected road route in the loaded OSM tiles yet. Import a larger road extract.');return;}
+  if(!path){toast('No connected route in the currently imported road tiles.');return;}
   if(!taxi.start(path)){toast('Could not start road route');return;}
-  mode='drive';orbit.enabled=false;setModeUI();toast('Taxi route ready · hold W to move, S to brake');
+  orbit.enabled=false;mode='drive';setModeUI();toast('Taxi route ready · hold W to move, S to brake');
  });
 }
 function createTrain(){
@@ -116,7 +119,7 @@ function createTrain(){
 function changeMode(next){
  if(mode==='walk'&&next!=='walk'&&walker)walker.exit();
  if(mode==='drive'&&taxi)taxi.active=false;
- if(next==='walk'){enterWalk();return;}if(next==='drive'){makeTaxiMode();return;}if(next==='transit'){createTrain();return;}
+ if(next==='walk'){enterWalk();return;}if(next==='drive'){mode='drive';orbit.enabled=true;setModeUI();toast('Select your virtual taxi route');return;}if(next==='transit'){createTrain();return;}
  mode='city';orbit.enabled=true;setModeUI();
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>changeMode(b.dataset.mode)));
@@ -127,9 +130,12 @@ $('zoomIn').addEventListener('click',()=>camera.position.lerp(orbit.target,.16))
 $('topView').addEventListener('click',()=>{if(mode==='walk')exitWalk();orbit.enabled=true;const t=orbit.target.clone();camera.position.set(t.x,Math.max(3500,camera.position.distanceTo(t)),t.z+.5);orbit.update();mode='city';setModeUI();});
 $('lightCycle').addEventListener('click',()=>setLighting(lighting==='DAY'?'SUNSET':lighting==='SUNSET'?'NIGHT':'DAY'));
 $('weatherCycle').addEventListener('click',()=>setWeather(weather==='CLEAR'?'RAIN':'CLEAR'));
-$('placesTab').addEventListener('click',()=>{$('placesPanel').classList.remove('hidden');$('layerPanel').classList.add('hidden');$('placesTab').classList.add('active');$('layersTab').classList.remove('active');});
-$('layersTab').addEventListener('click',()=>{$('layerPanel').classList.remove('hidden');$('placesTab').classList.remove('active');$('layersTab').classList.add('active');});
+$('placesTab').addEventListener('click',()=>{$('placeList').classList.remove('hidden');$('resultCount').parentElement.classList.remove('hidden');$('layerPanel').classList.add('hidden');$('placesTab').classList.add('active');$('layersTab').classList.remove('active');});
+$('layersTab').addEventListener('click',()=>{$('placeList').classList.add('hidden');$('resultCount').parentElement.classList.add('hidden');$('layerPanel').classList.remove('hidden');$('placesTab').classList.remove('active');$('layersTab').classList.add('active');});
 $('helpButton').addEventListener('click',()=>$('helpPanel').classList.toggle('hidden'));
+$('closeDetail').addEventListener('click',()=>$('detail').classList.add('hidden'));
+$('startTaxi').addEventListener('click',makeTaxiMode);
+$('exitDrive').addEventListener('click',()=>{if(taxi)taxi.active=false;mode='city';orbit.enabled=true;setModeUI();});
 renderer.domElement.addEventListener('click',e=>{
  if(mode!=='city')return;
  const rect=renderer.domElement.getBoundingClientRect(),pointer=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),ray=new THREE.Raycaster();
@@ -149,7 +155,8 @@ function updateMiniMap(){
 }
 async function boot(){
  $('loading').classList.remove('hidden');await world.init();renderPOIs();
- for(const p of world.poi){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;$('destination').appendChild(o);}
+ for(const p of world.poi){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;$('destination').appendChild(o);const a=document.createElement('option');a.value=p.id;a.textContent=p.name;$('origin').appendChild(a);}
+ $('origin').value='marine';$('destination').value='gateway';
  await world.loadAround(poiSpawn.x,poiSpawn.z,2);
  $('loading').classList.add('hidden');
  $('dataBadge').textContent=world.dataState==='osm-imported'?'LOCAL GIS DATA':world.dataState==='live-south-mumbai'?'LIVE OSM PREVIEW':'REFERENCE CATALOGUE';
@@ -160,7 +167,7 @@ boot();
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);frame++;
  if(mode==='walk'&&walker)walker.update(dt);
- if(mode==='drive'&&taxi){
+ if(mode==='drive'&&taxi&&taxi.active){
   taxi.update(dt,driveKeys);const p=taxi.group.position,behind=new THREE.Vector3(Math.sin(taxi.group.rotation.y)*-15,8,Math.cos(taxi.group.rotation.y)*-15);
   camera.position.lerp(p.clone().add(behind),Math.min(1,dt*2.5));camera.lookAt(p.x,2,p.z);$('speed').textContent=Math.round(taxi.speed*3.6)+' KM/H';
  }
