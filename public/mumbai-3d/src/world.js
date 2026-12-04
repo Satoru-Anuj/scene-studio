@@ -142,13 +142,12 @@ export class CityWorld {
       'way["natural"="coastline"]('+bbox.join(',')+');'+
       'way["leisure"~"park|garden"]('+bbox.join(',')+');'+
       'way["landuse"~"grass|forest|recreation_ground"]('+bbox.join(',')+');'+
-      'node["amenity"]('+bbox.join(',')+');'+
       ');out body geom;';
     const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
     let last=null;
     for(const endpoint of endpoints){
       try{
-        const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(45000)});
+        const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(15000)});
         if(!response.ok)throw new Error('Overpass HTTP '+response.status);
         const payload=await response.json();
         const features=[];
@@ -166,7 +165,7 @@ export class CityWorld {
         }
         if(!features.length)throw new Error('The preview query returned no mappable features');
         this.liveFeatureCollection={type:'FeatureCollection',features};
-        const group=this.buildTile({id:'live-south-mumbai'}, this.liveFeatureCollection);
+        const group=await this.buildTile({id:'live-south-mumbai'}, this.liveFeatureCollection);
         this.loaded.set('live-south-mumbai',group);
         this.dataState='live-south-mumbai';
         this.onStatus('Live OSM preview · '+features.length.toLocaleString()+' South Mumbai features · © OpenStreetMap');
