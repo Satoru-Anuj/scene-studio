@@ -143,7 +143,7 @@ def main():
     if bbox[0] >= bbox[2] or bbox[1] >= bbox[3]: raise SystemExit("Invalid bbox")
     if not 0.03 <= args.tile_degrees <= 0.15: raise SystemExit("tile-degrees must be between 0.03 and 0.15")
     TILES.mkdir(parents=True, exist_ok=True)
-    cache = OUT / ".overpass-cache"; cache.mkdir(parents=True, exist_ok=True)
+    cache = ROOT / ".cache" / "mumbai-overpass"; cache.mkdir(parents=True, exist_ok=True)
     size = args.tile_degrees
     nx, ny = math.ceil((bbox[2]-bbox[0])/size), math.ceil((bbox[3]-bbox[1])/size)
     index = {"schema":"mumbai3d-tiles-v1","city":"Mumbai, Maharashtra, India","source_crs":"EPSG:4326","render_crs":"EPSG:32643","bbox":bbox,"tile_degrees":size,"attribution":"© OpenStreetMap contributors — https://www.openstreetmap.org/copyright (ODbL 1.0)","generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"tiles":[],"counts":{}}
