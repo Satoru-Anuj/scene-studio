@@ -30,7 +30,7 @@ let selected=null,mode='city',lighting='DAY',weather='CLEAR';
 const layers={buildings:true,roads:true,rail:true,water:true,green:true,landmarks:true};
 const world=new CityWorld(scene,txt=>{$('dataStatus').textContent=txt;$('dataStatus').title=txt;},f=>selectFeature(f));
 window.MumbaiGeo={project,unproject};
-let walker=null,taxi=null,routeNavigator=null,driveKeys=new Set(),rain=null,train=null,frame=0,toastTimer;
+let walker=null,taxi=null,routeNavigator=null,driveKeys=new Set(),rain=null,train=null,routeVisual=null,frame=0,toastTimer;
 const clock=new THREE.Clock();
 function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);}
 function labelConfidence(v){return v==='tagged'?'TAGGED HEIGHT':v==='derived-from-levels'?'HEIGHT FROM FLOORS':v==='estimated-default'?'ESTIMATED HEIGHT':v==='reference'?'REFERENCE POSITION':'SOURCE GEOMETRY';}
@@ -71,7 +71,9 @@ function setModeUI(){
 }
 function enterWalk(){
  if(!walker)return;const p=selected?.lon?project(selected.lon,selected.lat):poiSpawn;
- orbit.enabled=false;mode='walk';setModeUI();walker.enter(p);
+ const offsets=[[0,0],[8,0],[-8,0],[0,8],[0,-8],[14,12],[-14,12],[14,-12],[-14,-12]];
+ const spawn=offsets.map(o=>({x:p.x+o[0],z:p.z+o[1]})).find(q=>!walker.blocked(q.x,q.z))||p;
+ orbit.enabled=false;mode='walk';setModeUI();walker.enter(spawn);
  toast('Click the 3D view to lock the mouse · WASD to walk · Esc to exit');
 }
 function exitWalk(){if(walker)walker.exit();orbit.enabled=true;mode='city';setModeUI();}
@@ -105,6 +107,9 @@ function makeTaxiMode(){
   const path=routeNavigator.route(from,to);
   if(!path){toast('No connected route in the currently imported road tiles.');return;}
   if(!taxi.start(path)){toast('Could not start road route');return;}
+  if(routeVisual){scene.remove(routeVisual);routeVisual.geometry.dispose();routeVisual.material.dispose();}
+  const lineGeometry=new THREE.BufferGeometry().setFromPoints(path.map(p=>new THREE.Vector3(p.x,.45,p.z)));
+  routeVisual=new THREE.Line(lineGeometry,new THREE.LineBasicMaterial({color:0x63dff5,transparent:true,opacity:.9}));scene.add(routeVisual);
   orbit.enabled=false;mode='drive';setModeUI();toast('Taxi route ready · hold W to move, S to brake');
  });
 }
@@ -114,7 +119,7 @@ function createTrain(){
  const path=railways[0].points;if(path.length<2)return;
  const group=new THREE.Group(),body=new THREE.MeshStandardMaterial({color:0xd6dfd9,roughness:.5}),windows=new THREE.MeshStandardMaterial({color:0x244a59,roughness:.3,metalness:.25});
  for(let i=0;i<3;i++){const car=new THREE.Mesh(new THREE.BoxGeometry(3.1,3.5,13),body);car.position.set(0,2,-i*13);group.add(car);const win=new THREE.Mesh(new THREE.BoxGeometry(3.15,.9,11),windows);win.position.set(0,2.5,-i*13);group.add(win);}
- scene.add(group);train={group,path,t:0};mode='transit';orbit.enabled=false;setModeUI();toast('Transit preview · illustrative train on mapped rail alignment');
+ scene.add(group);train={group,path,t:0};mode='transit';orbit.enabled=false;camera.position.set(path[0].x+45,32,path[0].z+75);camera.lookAt(path[0].x,2,path[0].z);setModeUI();toast('Transit preview · illustrative train on mapped rail alignment');
 }
 function changeMode(next){
  if(mode==='walk'&&next!=='walk'&&walker)walker.exit();
@@ -136,7 +141,7 @@ document.querySelectorAll('[data-layer]').forEach(input=>input.addEventListener(
 $('helpButton').addEventListener('click',()=>$('helpPanel').classList.toggle('hidden'));
 $('closeDetail').addEventListener('click',()=>$('detail').classList.add('hidden'));
 $('startTaxi').addEventListener('click',makeTaxiMode);
-$('exitDrive').addEventListener('click',()=>{if(taxi)taxi.active=false;mode='city';orbit.enabled=true;setModeUI();});
+$('exitDrive').addEventListener('click',()=>{if(taxi)taxi.active=false;if(routeVisual){scene.remove(routeVisual);routeVisual.geometry.dispose();routeVisual.material.dispose();routeVisual=null;}mode='city';orbit.enabled=true;setModeUI();});
 renderer.domElement.addEventListener('click',e=>{
  if(mode!=='city')return;
  const rect=renderer.domElement.getBoundingClientRect(),pointer=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),ray=new THREE.Raycaster();
