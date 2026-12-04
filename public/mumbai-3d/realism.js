@@ -92,6 +92,48 @@ function addLandmarks(e){
  const fort=new THREE.Group();fort.position.set(-3.15,.06,-5.85);g.add(fort);fort.userData.poi={name:'Bandra Fort',x:-3.15,z:-5.85,zone:'Western Suburbs',type:'Historic fort',category:'Landmark',desc:'A small coastal fortification on the Bandra promontory, overlooking the bay and sea-link approach.',fact:'Coastal fort • Bandra'};block(fort,0,.42,0,1.65,.75,1,limestone);for(const x of[-.62,.62]){block(fort,x,.9,0,.42,.34,.48,white);const t=new THREE.Mesh(new THREE.ConeGeometry(.22,.3,4),limestone);t.position.set(x,1.22,0);fort.add(t);}
  const airport=new THREE.Group();airport.position.set(5,.05,-11.4);g.add(airport);airport.userData.poi={name:'Mumbai Airport Terminals',x:5,z:-11.4,zone:'Western Suburbs',type:'Aviation',category:'Landmark',desc:'An illustrative airport campus with terminal massing, apron areas and runway corridors.',fact:'Airport district • Santacruz–Andheri'};block(airport,0,.48,0,3.2,.84,1.45,white);block(airport,0,.98,0,2.75,.18,1.3,glass);for(let x=-1.25;x<=1.25;x+=.25)block(airport,x,1.08,0,.035,.08,1.25,gold);block(airport,0,.1,-2.2,1.1,.05,3.2,M(0x454d50,.96));for(let i=0;i<9;i++)block(airport,0,.132,-3.5+i*.32,.045,.008,.15,new THREE.MeshBasicMaterial({color:0xded8be}));
 }
+
+function addMumbaiGeography(e){
+ const g=new THREE.Group();g.name='Mumbai natural geography';e.scene.add(g);
+ const water=new THREE.MeshStandardMaterial({color:0x174d62,roughness:.22,metalness:.25});
+ const bank=M(0x6a7770,.98),forest=M(0x315c45,.98),forest2=M(0x456e50,.98),trunk=M(0x655342,.98);
+ const polygon=(coords,material,y=.035)=>{const sh=new THREE.Shape();sh.moveTo(coords[0][0],-coords[0][1]);for(let i=1;i<coords.length;i++)sh.lineTo(coords[i][0],-coords[i][1]);sh.closePath();const o=new THREE.Mesh(new THREE.ShapeGeometry(sh,24),material);o.rotation.x=-Math.PI/2;o.position.y=y;g.add(o);return o;};
+ // Powai Lake and the Mithi river corridor are important blue-green breaks in the urban fabric.
+ polygon([[7.65,-12.5],[8.0,-12.0],[8.75,-11.85],[9.6,-12.05],[10.15,-12.7],[10.2,-13.35],[9.7,-13.9],[8.8,-14.15],[8.0,-13.8],[7.55,-13.15]],water,.045);
+ line(g,[[8.9,.055,-14.0],[7.8,.055,-12.4],[6.2,.055,-11.2],[5.3,.055,-9.7],[4.5,.055,-8.0],[3.0,.055,-6.1],[1.7,.055,-5.2],[-.6,.055,-5.0]],.12,water,120);
+ line(g,[[8.9,.08,-14.0],[7.8,.08,-12.4],[6.2,.08,-11.2],[5.3,.08,-9.7],[4.5,.08,-8.0],[3.0,.08,-6.1],[1.7,.08,-5.2],[-.6,.08,-5.0]],.025,bank,120);
+ // Thane Creek: a long tidal channel and mangrove fringe at the eastern edge.
+ line(g,[[12.2,.025,-5.1],[13.0,.025,-8.3],[13.45,.025,-11.8],[13.2,.025,-15.6],[12.5,.025,-19.0],[11.5,.025,-22.0],[9.8,.025,-25.0]],.48,water,140);
+ line(g,[[11.68,.045,-5.0],[12.45,.045,-8.3],[12.9,.045,-11.8],[12.65,.045,-15.6],[11.95,.045,-19.0],[10.98,.045,-22.0],[9.4,.045,-25.0]],.035,bank,140);
+ line(g,[[12.72,.045,-5.1],[13.55,.045,-8.3],[13.95,.045,-11.8],[13.7,.045,-15.6],[13.05,.045,-19.0],[12.0,.045,-22.0],[10.2,.045,-25.0]],.035,bank,140);
+ // Northern green belt and low hill masses suggest the Sanjay Gandhi National Park escarpment.
+ const hillMat=[forest,forest2,M(0x3d694b,.99)];
+ const hills=[[-2.2,-26.0,3.0,1.2,2.1], [1.0,-27.0,3.6,1.55,2.2],[4.5,-26.7,3.1,1.1,2.4],[7.7,-26.3,2.8,.95,2.0],[10.0,-24.6,2.2,.72,1.7]];
+ hills.forEach((p,i)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,18,12),hillMat[i%3]);m.position.set(p[0],.28,p[1]);m.scale.set(p[2],p[3],p[4]);m.castShadow=true;g.add(m);});
+ // Tree canopy and trunk instancing, concentrated in Aarey, parkland, avenues and mangrove edges.
+ const treeSites=[[-1.7,3.6,34,1.6],[-.8,-2.7,24,1.1],[2.6,-16.3,72,2.0],[7.1,-13.6,24,1.4],[10.0,-22.4,32,1.9],[12.0,-12.2,52,1.2],[12.6,-18.5,46,1.35],[.7,-24.6,45,1.6]];
+ const treePositions=[];
+ for(const [cx,cz,n,r] of treeSites)for(let i=0;i<n;i++){const a=rng()*Math.PI*2,rr=Math.sqrt(rng())*r;treePositions.push([cx+Math.cos(a)*rr,cz+Math.sin(a)*rr]);}
+ const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.025,.045,.32,6),trunk,treePositions.length);
+ const crowns=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.20,1),new THREE.MeshStandardMaterial({color:0x497653,roughness:1}),treePositions.length);
+ const d=new THREE.Object3D();treePositions.forEach((p,i)=>{const sc=.7+rng()*.8;d.position.set(p[0],.20*sc,p[1]);d.scale.set(sc,sc,sc);d.rotation.y=rng()*6.28;d.updateMatrix();trunks.setMatrixAt(i,d.matrix);d.position.y=.45*sc;d.scale.set(sc,.85*sc,sc);d.updateMatrix();crowns.setMatrixAt(i,d.matrix);});
+ trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;g.add(trunks,crowns);
+ // Container yards and port cranes around the eastern docks.
+ const port=new THREE.Group();port.name='Mumbai Port container terminal';e.scene.add(port);
+ const containerM=[M(0x9c6046,.75),M(0x617b83,.75),M(0xb08d58,.75),M(0x456a70,.75)];
+ for(let row=0;row<4;row++)for(let col=0;col<7;col++){const x=4.9+col*.33,z=-.6-row*.42;block(port,x,.18+(row%2)*.12,z,.29,.34+(row%2)*.22,.32,containerM[(row+col)%4]);}
+ const crane=M(0x9b5540,.6,.35);for(let i=0;i<3;i++){const x=5.0+i*1.35,z=-2.5;block(port,x,.85,z,.07,1.65,.07,crane);block(port,x+.45,1.68,z,.95,.07,.07,crane);line(port,[[x+.82,1.66,z],[x+.82,.65,z]],.018,crane,8);block(port,x+.82,.60,z,.30,.08,.30,crane);}
+ // Elevated metro-inspired viaduct on the Andheri–Ghatkopar cross-city axis.
+ const metro=new THREE.Group();metro.name='Elevated metro corridor';e.scene.add(metro);
+ const route=[[-1.0,.90,-13.0],[.5,.95,-12.7],[2.0,.98,-11.8],[3.3,.98,-10.7],[4.5,.96,-9.8],[5.85,.92,-9.5]];
+ const metroCurve=new THREE.CatmullRomCurve3(route.map(p=>V(...p)));
+ line(metro,route,.12,M(0x8a9794,.8),100);
+ for(let i=0;i<=12;i++){const p=metroCurve.getPointAt(i/12);const col=M(0x8a938e,.9);block(metro,p.x,.47,p.z,.075,.85,.075,col);}
+ const metroTrain=new THREE.Group();const trainBody=M(0xcbd6cf,.45,.25),trainGlass=M(0x274b5a,.25,.35);
+ for(let i=0;i<3;i++){block(metroTrain,0,.20,-i*.42,.28,.30,.39,trainBody);block(metroTrain,0,.27,-i*.42-.01,.285,.12,.35,trainGlass);}
+ metro.add(metroTrain);e.metroAnimation={group:metroTrain,curve:metroCurve,t:.12,speed:.021};
+}
+
 function addAtmosphereAndLife(e){
  // Subtle atmospheric sky gradient, sea sheen and maritime detail.
  const sky=new THREE.Mesh(new THREE.SphereGeometry(120,40,24),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{zenith:{value:new THREE.Color('#52758c')},horizon:{value:new THREE.Color('#c9c0ad')},sunset:{value:0},night:{value:0}},vertexShader:'varying vec3 vWorld; void main(){vec4 w=modelMatrix*vec4(position,1.0);vWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:'varying vec3 vWorld;uniform vec3 zenith;uniform vec3 horizon;uniform float sunset;uniform float night;void main(){float h=normalize(vWorld).y;float k=smoothstep(-.1,.72,h);vec3 col=mix(horizon,zenith,k);col=mix(col,vec3(.39,.25,.32),sunset*.72);col=mix(col,vec3(.012,.025,.06),night);float band=exp(-pow((h-.02)*17.0,2.0));col+=vec3(.12,.10,.075)*band*(1.0-night);gl_FragColor=vec4(col,1.0);}'}));sky.name='Mumbai sky atmosphere';sky.renderOrder=-1000;e.scene.add(sky);e.skyMaterial=sky.material;
@@ -109,6 +151,6 @@ function addAtmosphereAndLife(e){
  const carM=[M(0x819196,.4,.2),M(0xb6a88e,.4,.1),M(0x9c5140,.4,.1),M(0x38556a,.35,.3),M(0xd2c5aa,.4,.1)],glass=M(0x18384a,.2,.45),tyre=M(0x202326,.9);
  for(let i=0;i<24;i++){const c=new THREE.Group(),b=routes[i%4],curve=new THREE.CatmullRomCurve3(b.map(p=>V(...p)));block(c,0,.15,0,.23,.16,.43,carM[i%5]);block(c,0,.27,-.02,.18,.1,.21,glass);for(const x of[-.11,.11])for(const z of[-.13,.13]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.03,8),tyre);w.rotation.z=Math.PI/2;w.position.set(x,.07,z);c.add(w);}traffic.add(c);e.traffic.push({car:c,curve,t:rng(),speed:.009+rng()*.009});}
  const pole=M(0x50646b,.55,.5),lamp=new THREE.MeshBasicMaterial({color:0xf5d59a});for(const [x,z] of[[-.05,7.7],[-.8,7],[-1.45,6],[-1.95,5],[-2.16,4],[-2.05,3],[-1.7,2]]){cyl(traffic,x,.46,z,.018,.025,.9,pole,6);block(traffic,x+.04,.93,z,.16,.035,.035,lamp);}
- e.realismTick=dt=>{const night=e.mode==='NIGHT'?1:0,sunset=e.mode==='SUNSET'?1:0;if(e.skyMaterial){const u=e.skyMaterial.uniforms;u.night.value+=(night-u.night.value)*Math.min(1,dt*1.7);u.sunset.value+=(sunset-u.sunset.value)*Math.min(1,dt*1.7);}for(const m of e.realisticMaterials||[])m.emissiveIntensity+=(night*.92+sunset*.12-m.emissiveIntensity)*Math.min(1,dt*1.5);for(const t of e.traffic){t.t=(t.t+dt*t.speed)%1;const p=t.curve.getPointAt(t.t),d=t.curve.getTangentAt(t.t);t.car.position.copy(p);t.car.rotation.y=Math.atan2(d.x,d.z);}for(const b of e.boats){b.position.x+=Math.sin(e.clock.elapsedTime*.32+b.userData.phase)*dt*.03;b.position.y=.02+Math.sin(e.clock.elapsedTime*1.8+b.userData.phase)*.018;b.rotation.z=Math.sin(e.clock.elapsedTime*1.3+b.userData.phase)*.018;}};
+ e.realismTick=dt=>{const night=e.mode==='NIGHT'?1:0,sunset=e.mode==='SUNSET'?1:0;if(e.skyMaterial){const u=e.skyMaterial.uniforms;u.night.value+=(night-u.night.value)*Math.min(1,dt*1.7);u.sunset.value+=(sunset-u.sunset.value)*Math.min(1,dt*1.7);}for(const m of e.realisticMaterials||[])m.emissiveIntensity+=(night*.92+sunset*.12-m.emissiveIntensity)*Math.min(1,dt*1.5);for(const t of e.traffic){t.t=(t.t+dt*t.speed)%1;const p=t.curve.getPointAt(t.t),d=t.curve.getTangentAt(t.t);t.car.position.copy(p);t.car.rotation.y=Math.atan2(d.x,d.z);}for(const b of e.boats){b.position.x+=Math.sin(e.clock.elapsedTime*.32+b.userData.phase)*dt*.03;b.position.y=.02+Math.sin(e.clock.elapsedTime*1.8+b.userData.phase)*.018;b.rotation.z=Math.sin(e.clock.elapsedTime*1.3+b.userData.phase)*.018;}if(e.metroAnimation){const m=e.metroAnimation;m.t=(m.t+dt*m.speed)%1;const p=m.curve.getPointAt(m.t),d=m.curve.getTangentAt(m.t);m.group.position.copy(p);m.group.rotation.y=Math.atan2(d.x,d.z);}};
 }
-export function enhanceMumbai(engine){addBuildings(engine);addStreetsAndCoast(engine);addLandmarks(engine);addAtmosphereAndLife(engine);engine.camera.position.set(27,29,38);engine.controls.target.set(1.5,0,-7.5);engine.controls.update();}
+export function enhanceMumbai(engine){addBuildings(engine);addStreetsAndCoast(engine);addLandmarks(engine);addMumbaiGeography(engine);addAtmosphereAndLife(engine);engine.camera.position.set(27,29,38);engine.controls.target.set(1.5,0,-7.5);engine.controls.update();}
