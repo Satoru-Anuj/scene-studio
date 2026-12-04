@@ -150,8 +150,9 @@ export class CityWorld {
         const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(15000)});
         if(!response.ok)throw new Error('Overpass HTTP '+response.status);
         const payload=await response.json();
-        const features=[];
+        const features=[];let scanned=0;
         for(const el of payload.elements||[]){
+          if(++scanned%1000===0)await yieldToMain();
           const tags=el.tags||{};let category=null;
           if(tags.building)category='building';else if(tags.highway)category='road';else if(tags.railway)category='rail';
           else if(tags.waterway||tags.natural==='water')category='water';
