@@ -25,6 +25,7 @@
 .status-left{position:absolute;z-index:2;left:16px;bottom:19px;display:flex;gap:12px;align-items:center;font:8px 'DM Mono',monospace;color:#829bac;letter-spacing:.08em}.north{width:24px;height:24px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;color:var(--cyan)}
 .status-right{position:absolute;z-index:2;right:180px;bottom:19px;font:8px 'DM Mono',monospace;color:#7994a6;max-width:360px;text-align:right}
 .walk-hint{position:absolute;z-index:3;top:83px;left:50%;transform:translateX(-50%);border:1px solid rgba(116,222,244,.28);border-radius:8px;padding:9px 14px;background:rgba(4,17,29,.86);font:9px 'DM Mono',monospace;color:#c9f6ff;white-space:nowrap}.drive-hud{position:absolute;z-index:3;left:50%;top:84px;transform:translateX(-50%);padding:9px 14px;border:1px solid var(--line);background:rgba(5,17,29,.88);border-radius:8px;font:10px 'DM Mono',monospace;color:#c8e6f2;display:none}.drive-hud.visible{display:block}
+.route-panel{position:absolute;z-index:4;left:50%;transform:translateX(-50%);bottom:72px;display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--line);background:rgba(5,17,29,.94);border-radius:11px;backdrop-filter:blur(15px)}.route-panel.hidden{display:none}.route-panel label{font:8px 'DM Mono',monospace;color:#83a1b2;letter-spacing:.1em}.route-panel select{max-width:190px;min-width:130px;padding:8px 9px;border:1px solid rgba(130,172,197,.2);border-radius:7px;background:#0d2436;color:#e8f1f6;font-size:10px}.route-panel button{border:1px solid rgba(115,224,245,.25);background:rgba(95,192,219,.12);border-radius:7px;padding:8px 11px;font:9px 'DM Mono',monospace;color:#c7f5ff}.route-panel .exit-drive{background:transparent;border-color:var(--line);color:#94adbc}
 .loading{position:absolute;inset:0;z-index:9;background:rgba(4,11,19,.96);display:grid;place-items:center}.loading.hidden{display:none}.spinner{width:42px;height:42px;border:2px solid rgba(115,224,245,.16);border-top-color:var(--cyan);border-radius:50%;animation:spin .9s linear infinite;margin:0 auto 15px}@keyframes spin{to{transform:rotate(360deg)}}.loading-title{font-size:13px;font-weight:800;letter-spacing:.16em;text-align:center}.loading-sub{font:9px 'DM Mono',monospace;color:#7e9cad;margin-top:7px;text-align:center}
 .toast{position:absolute;z-index:8;bottom:75px;left:50%;transform:translateX(-50%);background:rgba(5,20,33,.92);border:1px solid rgba(115,224,245,.23);border-radius:8px;padding:9px 12px;color:#c8f2fc;font:9px 'DM Mono',monospace;opacity:0;pointer-events:none;transition:.2s}.toast.show{opacity:1}
 .help{right:16px;bottom:76px;width:260px;padding:14px}.help h3{font-size:12px;margin:0 0 8px}.help p{font-size:10px;color:#a9bdc9;line-height:1.7;margin:0 0 7px}
@@ -61,6 +62,7 @@
 </aside>
 <div class="walk-hint hidden" id="walkHint">W A S D MOVE · MOUSE LOOK · SPACE JUMP · ESC EXIT <button id="exitWalk" class="top-btn">EXIT WALK</button></div>
 <div class="drive-hud" id="driveHud">TAXI <span id="speed">0 KM/H</span> · HOLD W TO DRIVE · S TO BRAKE</div>
+<div class="route-panel hidden" id="routePanel"><label>FROM</label><select id="origin"></select><label>TO</label><select id="destination"></select><button id="startTaxi">START JOURNEY</button><button class="exit-drive" id="exitDrive">CLOSE</button></div>
 <div class="minimap"><div class="mini-head"><span>MUMBAI OVERVIEW</span><span>N ↑</span></div><canvas id="miniMap" width="280" height="224"></canvas></div>
 <div class="status-left"><div class="north">N</div><span id="dataStatus">INITIALISING GEOGRAPHY…</span></div>
 <div class="status-right">© OpenStreetMap contributors · ODbL · Source confidence varies by feature</div>
@@ -72,7 +74,7 @@
 <div class="panel help hidden" id="helpPanel"><h3>Explore the city</h3><p><b>City:</b> drag to rotate, scroll to zoom, right-click drag to pan.</p><p><b>Walk:</b> WASD to move, mouse to look, Space to jump, Esc to exit pointer lock.</p><p><b>Taxi:</b> select a destination in the Places list, then choose Taxi. Hold W to move and S to brake.</p><p><b>Data:</b> location markers are reference coordinates until verified against source features.</p></div>
 <div class="toast" id="toast"></div>
 <div class="loading" id="loading"><div><div class="spinner"></div><div class="loading-title">BUILDING YOUR MUMBAI VISIT</div><div class="loading-sub">LOADING GEOGRAPHY · PLACES · CITY DATA</div></div></div>
-<select id="destination" style="position:absolute;left:-10000px;top:-10000px"></select>
+
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
