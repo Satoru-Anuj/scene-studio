@@ -255,6 +255,7 @@ export class CityWorld {
   }
   setLayers(layers){
     this.layers={...this.layers,...layers};
+    this.landmarks.visible=!!this.layers.landmarks;
     for(const [id,group] of this.loaded){group.visible=true;this.root.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
     this.loaded.clear();this.buildingColliders=[];this.roadEdges=[];
     if(this.liveFeatureCollection){const group=this.buildTile({id:'live-south-mumbai'},this.liveFeatureCollection);this.loaded.set('live-south-mumbai',group);}
