@@ -1,0 +1,24 @@
+{
+  "schema": "mumbai3d-tiles-v1",
+  "city": "Mumbai, Maharashtra, India",
+  "source_crs": "EPSG:4326",
+  "render_crs": "EPSG:32643",
+  "origin": {
+    "lon": 72.8777,
+    "lat": 19.075
+  },
+  "bounds": {
+    "west": 72.7,
+    "south": 18.86,
+    "east": 73.08,
+    "north": 19.36
+  },
+  "tile_degrees": 0.08,
+  "tiles": [],
+  "data_state": "not-imported",
+  "message": "Run scripts/mumbai-data/build_mumbai.py to download and tile OpenStreetMap features. Fallback geometry must not be labelled survey-accurate.",
+  "attribution": [
+    "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright (ODbL 1.0)"
+  ],
+  "updated_at": null
+}
