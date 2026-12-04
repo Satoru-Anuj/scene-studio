@@ -147,7 +147,7 @@ def main():
     size = args.tile_degrees
     nx, ny = math.ceil((bbox[2]-bbox[0])/size), math.ceil((bbox[3]-bbox[1])/size)
     index = {"schema":"mumbai3d-tiles-v1","city":"Mumbai, Maharashtra, India","source_crs":"EPSG:4326","render_crs":"EPSG:32643","bbox":bbox,"tile_degrees":size,"attribution":"© OpenStreetMap contributors — https://www.openstreetmap.org/copyright (ODbL 1.0)","generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"tiles":[],"counts":{}}
-    seen, total, last_request = set(), 0, 0.0
+    seen_unique, total, last_request = set(), 0, 0.0
     for iy in range(ny):
         for ix in range(nx):
             b = tile_bounds(ix, iy, size, bbox)
@@ -159,7 +159,7 @@ def main():
                     index["tiles"].append({"id":name,"path":"tiles/"+out.name,"bounds":b,"count":len(feats)})
                     total += len(feats)
                     for feat in feats:
-                        seen.add(feat.get("id"))
+                        seen_unique.add(feat.get("id"))
                         c = feat.get("properties",{}).get("_category","other")
                         index["counts"][c] = index["counts"].get(c,0)+1
                     continue
@@ -168,16 +168,15 @@ def main():
             if wait > 0: time.sleep(wait)
             payload = request_overpass(query_for(b), cache)
             last_request = time.time()
-            features = []
+            features, tile_seen = [], set()
             for el in payload.get("elements", []):
                 feat = to_feature(el)
-                if not feat or feat["id"] in seen: continue
-                center = centroid(feat)
-                if center is None or not (bbox[0] <= center[0] <= bbox[2] and bbox[1] <= center[1] <= bbox[3]): continue
-                tx = min(nx-1,max(0,int((center[0]-bbox[0])/size)))
-                ty = min(ny-1,max(0,int((center[1]-bbox[1])/size)))
-                if tx != ix or ty != iy: continue
-                seen.add(feat["id"]);features.append(feat)
+                if not feat or feat["id"] in tile_seen: continue
+                # Keep complete ways in every queried tile. This preserves long roads,
+                # rail lines and coastlines when visitors stream neighbouring tiles.
+                tile_seen.add(feat["id"])
+                seen_unique.add(feat["id"])
+                features.append(feat)
                 c = feat["properties"]["_category"]
                 index["counts"][c] = index["counts"].get(c,0)+1
             out.write_text(json.dumps({"type":"FeatureCollection","features":features},separators=(",",":")),encoding="utf-8")
@@ -187,6 +186,7 @@ def main():
             if args.max_tiles and len(index["tiles"]) >= args.max_tiles: break
         if args.max_tiles and len(index["tiles"]) >= args.max_tiles: break
     index["feature_count"] = total
+    index["unique_feature_count"] = len(seen_unique)
     index["data_state"] = "osm-imported"
     (TILES/"index.json").write_text(json.dumps(index,indent=2),encoding="utf-8")
     (OUT/"import-report.json").write_text(json.dumps(index,indent=2),encoding="utf-8")
