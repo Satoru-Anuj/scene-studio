@@ -10,3 +10,4 @@ dist/
 *.bak5
 *.bak6
 *.bak7
+.cache/
