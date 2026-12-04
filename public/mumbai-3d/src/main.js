@@ -180,6 +180,7 @@ function animate(){
  if(mode==='transit'&&train){
   train.t=(train.t+dt*13)%Math.max(1,train.path.length-1);const i=Math.floor(train.t),t=train.t-i,a=train.path[i],b=train.path[Math.min(i+1,train.path.length-1)];
   train.group.position.set(THREE.MathUtils.lerp(a.x,b.x,t),.2,THREE.MathUtils.lerp(a.z,b.z));train.group.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);
+  const follow=new THREE.Vector3(Math.sin(train.group.rotation.y)*-44,28,Math.cos(train.group.rotation.y)*-65);camera.position.lerp(train.group.position.clone().add(follow),Math.min(1,dt*1.8));camera.lookAt(train.group.position.x,2,train.group.position.z);
  }
  if(rain){const a=rain.geometry.attributes.position;for(let i=0;i<a.count;i++){a.array[i*3+1]-=dt*450;if(a.array[i*3+1]<0)a.array[i*3+1]=900;}a.needsUpdate=true;rain.position.set(camera.position.x,0,camera.position.z);}
  orbit.update();
