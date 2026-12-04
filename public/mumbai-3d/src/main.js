@@ -132,6 +132,7 @@ $('lightCycle').addEventListener('click',()=>setLighting(lighting==='DAY'?'SUNSE
 $('weatherCycle').addEventListener('click',()=>setWeather(weather==='CLEAR'?'RAIN':'CLEAR'));
 $('placesTab').addEventListener('click',()=>{$('placeList').classList.remove('hidden');$('resultCount').parentElement.classList.remove('hidden');$('layerPanel').classList.add('hidden');$('placesTab').classList.add('active');$('layersTab').classList.remove('active');});
 $('layersTab').addEventListener('click',()=>{$('placeList').classList.add('hidden');$('resultCount').parentElement.classList.add('hidden');$('layerPanel').classList.remove('hidden');$('placesTab').classList.remove('active');$('layersTab').classList.add('active');});
+document.querySelectorAll('[data-layer]').forEach(input=>input.addEventListener('change',e=>{const name=e.target.dataset.layer;layers[name]=e.target.checked;world.setLayers(layers);if(world.tileIndex)world.loadAround(orbit.target.x,orbit.target.z,2);}));
 $('helpButton').addEventListener('click',()=>$('helpPanel').classList.toggle('hidden'));
 $('closeDetail').addEventListener('click',()=>$('detail').classList.add('hidden'));
 $('startTaxi').addEventListener('click',makeTaxiMode);
