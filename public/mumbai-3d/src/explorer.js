@@ -118,7 +118,7 @@ export class TaxiRide {
   update(dt,keys){
     if(!this.active||this.path.length<2)return;
     const gas=keys.has('KeyW')||keys.has('ArrowUp'),brake=keys.has('KeyS')||keys.has('ArrowDown');
-    this.speed=THREE.MathUtils.clamp(this.speed+(gas?7:0)-(brake?12:1.7)*dt,0,16);
+    this.speed=THREE.MathUtils.clamp(this.speed+((gas?12:0)-(brake?20:1.7))*dt,0,16);
     const lengths=[0];let total=0;for(let i=1;i<this.path.length;i++){total+=Math.hypot(this.path[i].x-this.path[i-1].x,this.path[i].z-this.path[i-1].z);lengths.push(total);}
     if(total<1)return;this.progress=Math.min(total,this.progress+this.speed*dt);
     let i=1;while(i<lengths.length-1&&lengths[i]<this.progress)i++;
