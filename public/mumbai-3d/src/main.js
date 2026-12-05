@@ -22,7 +22,7 @@ const sea=new THREE.Mesh(new THREE.PlaneGeometry(36000,120000),new THREE.MeshSta
 sea.rotation.x=-Math.PI/2;sea.position.set(-24000,-.42,5000);sea.receiveShadow=true;scene.add(sea);
 const coastGlow=new THREE.Mesh(new THREE.PlaneGeometry(10000,120000),new THREE.MeshBasicMaterial({color:0x356d7c,transparent:true,opacity:.10}));
 coastGlow.rotation.x=-Math.PI/2;coastGlow.position.set(-8000,-.39,5000);scene.add(coastGlow);
-const poiSpawn=project(72.8232,18.9437);camera.position.set(poiSpawn.x+2550,2850,poiSpawn.z+3100);
+const poiSpawn=project(72.8347,18.9220);camera.position.set(poiSpawn.x+520,520,poiSpawn.z+680);
 const orbit=new OrbitControls(camera,renderer.domElement);orbit.target.set(poiSpawn.x,0,poiSpawn.z);
 orbit.enableDamping=true;orbit.dampingFactor=.06;orbit.minDistance=3;orbit.maxDistance=60000;orbit.maxPolarAngle=Math.PI/2.04;orbit.update();
 
