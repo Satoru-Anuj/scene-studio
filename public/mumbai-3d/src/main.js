@@ -55,7 +55,7 @@ function poiButton(p){
  const b=document.createElement('button');b.className='place';
  b.innerHTML='<span class="place-glyph">⌖</span><span class="place-copy"><strong></strong><small></small></span><span class="place-go">›</span>';
  b.querySelector('strong').textContent=p.name;b.querySelector('small').textContent=p.district+' · '+p.category;
- b.addEventListener('click',()=>{ $('destination').value=p.id;selectFeature(p);focus(p); });return b;
+ b.addEventListener('click',()=>{ const streetLink=$('streetImmersionLink');if(streetLink)streetLink.href='./street.html?area='+encodeURIComponent(p.district)+'&place='+encodeURIComponent(p.name);$('destination').value=p.id;selectFeature(p);focus(p); });return b;
 }
 function renderPOIs(query=''){
  const list=$('placeList');list.innerHTML='';
